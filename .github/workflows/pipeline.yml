@@ -59,8 +59,8 @@ jobs:
           to: ${{ secrets.TELEGRAM_CHAT_ID }}
           token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           message: |
-            🚀 Pipeline finalizado!
+            ${{ needs.build.result == 'success' && '🚀 Pipeline finalizado com sucesso!' || '❌ Pipeline falhou!' }}
             📦 Repositório: ${{ github.repository }}
             🔀 Branch: ${{ github.ref }}
             👤 Autor: ${{ github.actor }}
-            ✅ Status: ${{ needs.build.result }}
+            Status: ${{ needs.build.result }}
