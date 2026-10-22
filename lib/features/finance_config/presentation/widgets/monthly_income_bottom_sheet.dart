@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/formatters/currency_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 
 class MonthlyIncomeBottomSheet extends StatefulWidget {
   final double initialValue;
@@ -81,195 +83,108 @@ class _MonthlyIncomeBottomSheetState extends State<MonthlyIncomeBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: AppColors.latao, width: 1.5),
-        ),
+    return LemeSheet(
+      title: 'Renda mensal',
+      footer: LemePrimaryButton(
+        label: 'Confirmar renda',
+        onPressed: () => Navigator.pop(context, _currentValue),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Drag Handle
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.nevoa.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'R\$ ${CurrencyInputFormatter.format(_currentValue)}',
+                style: AppTextStyles.display.copyWith(fontSize: 40),
               ),
-              const SizedBox(height: 16),
-
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Renda Mensal',
-                    style: TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        color: AppColors.cinza),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Custom Keypad
-              _buildKeypad(),
-              const SizedBox(height: 16),
-
-              // Confirm Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context, _currentValue),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.lataoClaro,
-                    foregroundColor: AppColors.background,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'Confirmar Renda',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 4),
+          const Text('Quanto entra por mês, já descontado', style: AppTextStyles.caption),
+          const SizedBox(height: 20),
+          _buildKeypad(),
+        ],
       ),
     );
   }
 
   Widget _buildKeypad() {
+    Widget row(List<Widget> keys) => Row(
+          children: [
+            for (var i = 0; i < keys.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: keys[i]),
+            ],
+          ],
+        );
+
     return Column(
       children: [
-        Row(
-          children: [
-            _buildKeypadButton('1'),
-            const SizedBox(width: 10),
-            _buildKeypadButton('2'),
-            const SizedBox(width: 10),
-            _buildKeypadButton('3'),
-          ],
-        ),
+        row([_digit('1'), _digit('2'), _digit('3')]),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildKeypadButton('4'),
-            const SizedBox(width: 10),
-            _buildKeypadButton('5'),
-            const SizedBox(width: 10),
-            _buildKeypadButton('6'),
-          ],
-        ),
+        row([_digit('4'), _digit('5'), _digit('6')]),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildKeypadButton('7'),
-            const SizedBox(width: 10),
-            _buildKeypadButton('8'),
-            const SizedBox(width: 10),
-            _buildKeypadButton('9'),
-          ],
-        ),
+        row([_digit('7'), _digit('8'), _digit('9')]),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildActionKey(
-              label: 'C',
-              onTap: _onClear,
-              isClear: true,
-            ),
-            const SizedBox(width: 10),
-            _buildKeypadButton('0'),
-            const SizedBox(width: 10),
-            _buildActionKey(
-              icon: Icons.backspace_outlined,
-              onTap: _onBackspace,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildKeypadButton(String text) {
-    return Expanded(
-      child: Material(
-        color: AppColors.superficie.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: () => _onDigitPressed(text),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            height: 54,
-            alignment: Alignment.center,
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: AppColors.marfim,
-                fontSize: 22,
+        row([
+          _key(
+            onTap: _onClear,
+            semanticLabel: 'Limpar',
+            child: const Text(
+              'C',
+              style: TextStyle(
+                color: AppColors.lataoClaro,
+                fontSize: 20,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
+          _digit('0'),
+          _key(
+            onTap: _onBackspace,
+            semanticLabel: 'Apagar',
+            child: const Icon(Icons.backspace_outlined, color: AppColors.textoSuave, size: 22),
+          ),
+        ]),
+      ],
+    );
+  }
+
+  Widget _digit(String text) {
+    return _key(
+      onTap: () => _onDigitPressed(text),
+      semanticLabel: text,
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppColors.marfim,
+          fontSize: 24,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
   }
 
-  Widget _buildActionKey({
-    String? label,
-    IconData? icon,
+  Widget _key({
     required VoidCallback onTap,
-    bool isClear = false,
+    required String semanticLabel,
+    required Widget child,
   }) {
-    return Expanded(
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
       child: Material(
-        color: AppColors.superficie.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            height: 54,
-            alignment: Alignment.center,
-            child: label != null
-                ? Text(
-                    label,
-                    style: TextStyle(
-                      color: isClear ? AppColors.warning : AppColors.marfim,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  )
-                : Icon(
-                    icon,
-                    color: AppColors.cinza,
-                    size: 22,
-                  ),
-          ),
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(height: 56, child: Center(child: child)),
         ),
       ),
     );

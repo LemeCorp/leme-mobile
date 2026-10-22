@@ -42,7 +42,7 @@ void main() {
         home: const SplashPage(),
       ),
     );
-    expect(find.text('Finance App'), findsOneWidget);
+    expect(find.text('Leme'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   });

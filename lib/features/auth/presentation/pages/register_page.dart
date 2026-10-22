@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
+import '../../../../core/widgets/leme_logo.dart';
 import '../../../../routes/app_routes.dart';
 import '../controllers/register_controller.dart';
 
@@ -93,19 +97,13 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!mounted) return;
 
     if (_registerController.status == RegisterStatus.success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Conta criada com sucesso!'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showLemeSnackBar(context, 'Conta criada. Entre para começar.');
       Navigator.pushReplacementNamed(context, AppRoutes.login);
     } else if (_registerController.status == RegisterStatus.error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_registerController.errorMessage ?? 'Erro ao criar conta'),
-          backgroundColor: AppColors.error,
-        ),
+      showLemeSnackBar(
+        context,
+        _registerController.errorMessage ?? 'Erro ao criar conta',
+        error: true,
       );
     }
   }
@@ -155,351 +153,288 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 32),
-                  _buildStepIndicator(),
-                  const SizedBox(height: 32),
-                  if (_currentStep == 0) _buildPersonalStep(),
-                  if (_currentStep == 1) _buildAccessStep(),
-                  const SizedBox(height: 32),
-                  if (_currentStep == 0) _buildNextButton() else _buildRegisterButton(),
-                  const SizedBox(height: 16),
-                  _buildLoginLink(),
-                ],
+    final insets = MediaQuery.paddingOf(context);
+
+    return PopScope(
+      canPop: _currentStep == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _previousStep();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                24,
+                math.max(56, insets.top + 16),
+                24,
+                math.max(32, insets.bottom + 16),
+              ),
+              sliver: SliverFillRemaining(
+                hasScrollBody: false,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: LemeLogo(),
+                      ),
+                      const SizedBox(height: 40),
+                      _buildHeader(),
+                      const SizedBox(height: 24),
+                      _buildStepIndicator(),
+                      const SizedBox(height: 28),
+                      if (_currentStep == 0) _buildPersonalStep(),
+                      if (_currentStep == 1) _buildAccessStep(),
+                      const SizedBox(height: 28),
+                      if (_currentStep == 0)
+                        LemePrimaryButton(label: 'Continuar', onPressed: _nextStep)
+                      else
+                        _buildRegisterButtons(),
+                      const SizedBox(height: 24),
+                      const Spacer(),
+                      _buildLoginLink(),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildHeader() {
+    final subtitle = _currentStep == 0
+        ? 'Leva menos de um minuto. Comece pelos seus dados.'
+        : 'Agora, defina como você vai entrar.';
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            color: AppColors.superficie,
-            shape: BoxShape.circle,
+        Semantics(
+          header: true,
+          child: const Text(
+            'Criar conta',
+            style: TextStyle(
+              color: AppColors.marfim,
+              fontSize: 30,
+              height: 1.15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.6,
+            ),
           ),
-          child: const Icon(
-            Icons.person_add_outlined,
-            size: 44,
-            color: AppColors.lataoClaro,
-          ),
-        ),
-        const SizedBox(height: 28),
-        Text(
-          'Criar conta',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Preencha os dados para se cadastrar',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.cinza,
-              ),
-        ),
+        Text(subtitle, style: AppTextStyles.body.copyWith(fontSize: 16)),
       ],
     );
   }
 
   Widget _buildStepIndicator() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _stepDot(0, 'Dados\npessoais'),
-        Container(
-          width: 48,
-          height: 2,
-          color: _currentStep >= 1 ? AppColors.lataoClaro : AppColors.nevoa,
-        ),
-        _stepDot(1, 'Dados\nde acesso'),
-      ],
-    );
-  }
-
-  Widget _stepDot(int step, String label) {
-    final active = _currentStep >= step;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active ? AppColors.lataoClaro : AppColors.nevoa,
-          ),
-          child: Center(
-            child: active
-                ? const Icon(Icons.check, size: 20, color: AppColors.background)
-                : Text(
-                    '${step + 1}',
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontWeight: FontWeight.bold,
+    final label = _currentStep == 0 ? 'Dados pessoais' : 'Dados de acesso';
+    return Semantics(
+      label: 'Etapa ${_currentStep + 1} de 2, $label',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < 2; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i <= _currentStep
+                          ? AppColors.lataoClaro
+                          : AppColors.linha,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
+                ),
+              ],
+            ],
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11,
-            color: active ? AppColors.lataoClaro : AppColors.nevoa,
-            fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+          const SizedBox(height: 10),
+          Text(
+            'Etapa ${_currentStep + 1} de 2 · $label',
+            style: AppTextStyles.label,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildPersonalStep() {
     return Column(
       children: [
-        _buildNameField(),
-        const SizedBox(height: 16),
-        _buildLastNameField(),
-        const SizedBox(height: 16),
-        _buildCpfField(),
-        const SizedBox(height: 16),
-        _buildPhoneField(),
+        LemeTextField(
+          label: 'Nome',
+          controller: _nameController,
+          hint: 'Ana',
+          prefixIcon: Icons.person_outline_rounded,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.givenName],
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) return 'Nome é obrigatório';
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        LemeTextField(
+          label: 'Sobrenome',
+          controller: _lastNameController,
+          hint: 'Souza',
+          prefixIcon: Icons.person_outline_rounded,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.familyName],
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Sobrenome é obrigatório';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        LemeTextField(
+          label: 'CPF',
+          controller: _cpfController,
+          hint: '000.000.000-00',
+          prefixIcon: Icons.badge_outlined,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          inputFormatters: [_CpfInputFormatter()],
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) return 'CPF é obrigatório';
+            if (_cleanCpf(value).length != 11) return 'CPF deve ter 11 dígitos';
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        LemeTextField(
+          label: 'Telefone',
+          controller: _phoneController,
+          hint: '(11) 99999-9999',
+          prefixIcon: Icons.phone_outlined,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [_PhoneInputFormatter()],
+          autofillHints: const [AutofillHints.telephoneNumber],
+          onSubmitted: (_) => _nextStep(),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Telefone é obrigatório';
+            }
+            if (_cleanPhone(value).length < 10) return 'Telefone inválido';
+            return null;
+          },
+        ),
       ],
+    );
+  }
+
+  Widget _visibilityToggle({required bool obscured, required VoidCallback onTap}) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: IconButton(
+        tooltip: obscured ? 'Mostrar senha' : 'Ocultar senha',
+        onPressed: onTap,
+        icon: Icon(
+          obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          size: 20,
+          color: AppColors.cinza,
+        ),
+      ),
     );
   }
 
   Widget _buildAccessStep() {
     return Column(
       children: [
-        _buildEmailField(),
-        const SizedBox(height: 16),
-        _buildPasswordField(),
-        const SizedBox(height: 16),
-        _buildConfirmPasswordField(),
+        LemeTextField(
+          label: 'E-mail',
+          controller: _emailController,
+          hint: 'voce@email.com',
+          prefixIcon: Icons.mail_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.email],
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) return 'E-mail é obrigatório';
+            if (!value.contains('@')) return 'Digite um e-mail válido';
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        LemeTextField(
+          label: 'Senha',
+          controller: _passwordController,
+          hint: 'Mínimo de 6 caracteres',
+          prefixIcon: Icons.lock_outline_rounded,
+          obscureText: _obscurePassword,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.newPassword],
+          suffix: _visibilityToggle(
+            obscured: _obscurePassword,
+            onTap: () => setState(() => _obscurePassword = !_obscurePassword),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) return 'Senha é obrigatória';
+            if (value.length < 6) {
+              return 'A senha deve ter pelo menos 6 caracteres';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        LemeTextField(
+          label: 'Confirmar senha',
+          controller: _confirmPasswordController,
+          hint: 'Repita a senha',
+          prefixIcon: Icons.lock_outline_rounded,
+          obscureText: _obscureConfirmPassword,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _onRegister(),
+          suffix: _visibilityToggle(
+            obscured: _obscureConfirmPassword,
+            onTap: () => setState(
+              () => _obscureConfirmPassword = !_obscureConfirmPassword,
+            ),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) return 'Confirme a senha';
+            if (value != _passwordController.text) return 'Senhas não conferem';
+            return null;
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildNameField() {
-    return TextFormField(
-      controller: _nameController,
-      textCapitalization: TextCapitalization.words,
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: const InputDecoration(
-        labelText: 'Nome',
-        hintText: 'Digite seu nome',
-        prefixIcon: Icon(Icons.person_outline, color: AppColors.cinza),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) return 'Nome é obrigatório';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildLastNameField() {
-    return TextFormField(
-      controller: _lastNameController,
-      textCapitalization: TextCapitalization.words,
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: const InputDecoration(
-        labelText: 'Sobrenome',
-        hintText: 'Digite seu sobrenome',
-        prefixIcon: Icon(Icons.person_outline, color: AppColors.cinza),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) return 'Sobrenome é obrigatório';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildCpfField() {
-    return TextFormField(
-      controller: _cpfController,
-      keyboardType: TextInputType.number,
-      inputFormatters: [_CpfInputFormatter()],
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: const InputDecoration(
-        labelText: 'CPF',
-        hintText: '000.000.000-00',
-        prefixIcon: Icon(Icons.badge_outlined, color: AppColors.cinza),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) return 'CPF é obrigatório';
-        if (_cleanCpf(value).length != 11) return 'CPF deve ter 11 dígitos';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildPhoneField() {
-    return TextFormField(
-      controller: _phoneController,
-      keyboardType: TextInputType.phone,
-      inputFormatters: [_PhoneInputFormatter()],
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: const InputDecoration(
-        labelText: 'Telefone',
-        hintText: '(11) 99999-9999',
-        prefixIcon: Icon(Icons.phone_outlined, color: AppColors.cinza),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) return 'Telefone é obrigatório';
-        if (_cleanPhone(value).length < 10) return 'Telefone inválido';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildEmailField() {
-    return TextFormField(
-      controller: _emailController,
-      keyboardType: TextInputType.emailAddress,
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: const InputDecoration(
-        labelText: 'E-mail',
-        hintText: 'Digite seu e-mail',
-        prefixIcon: Icon(Icons.email_outlined, color: AppColors.cinza),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) return 'E-mail é obrigatório';
-        if (!value.contains('@')) return 'Digite um e-mail válido';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildPasswordField() {
-    return TextFormField(
-      controller: _passwordController,
-      obscureText: _obscurePassword,
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: InputDecoration(
-        labelText: 'Senha',
-        hintText: 'Crie uma senha',
-        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.cinza),
-        suffixIcon: IconButton(
-          icon: Icon(
-            _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-            color: AppColors.latao,
-          ),
-          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-        ),
-      ),
-      validator: (value) {
-        if (value == null || value.isEmpty) return 'Senha é obrigatória';
-        if (value.length < 6) return 'A senha deve ter pelo menos 6 caracteres';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildConfirmPasswordField() {
-    return TextFormField(
-      controller: _confirmPasswordController,
-      obscureText: _obscureConfirmPassword,
-      style: const TextStyle(color: AppColors.marfim),
-      decoration: InputDecoration(
-        labelText: 'Confirmar senha',
-        hintText: 'Repita a senha',
-        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.cinza),
-        suffixIcon: IconButton(
-          icon: Icon(
-            _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-            color: AppColors.latao,
-          ),
-          onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
-        ),
-      ),
-      validator: (value) {
-        if (value == null || value.isEmpty) return 'Confirme a senha';
-        if (value != _passwordController.text) return 'Senhas não conferem';
-        return null;
-      },
-    );
-  }
-
-  Widget _buildNextButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 54,
-      child: ElevatedButton(
-        onPressed: _nextStep,
-        child: const Text(
-          'Próximo',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRegisterButton() {
+  Widget _buildRegisterButtons() {
     return ListenableBuilder(
       listenable: _registerController,
       builder: (context, _) {
         final isLoading = _registerController.status == RegisterStatus.loading;
         return Column(
           children: [
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: ElevatedButton(
-                onPressed: isLoading ? null : _onRegister,
-                child: isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: AppColors.background,
-                        ),
-                      )
-                    : const Text(
-                        'Cadastrar',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-              ),
+            LemePrimaryButton(
+              label: 'Criar conta',
+              loading: isLoading,
+              onPressed: _onRegister,
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: TextButton(
-                onPressed: _previousStep,
-                child: const Text(
-                  'Voltar',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.cinza,
-                  ),
-                ),
-              ),
+            LemeSecondaryButton(
+              label: 'Voltar',
+              onPressed: isLoading ? null : _previousStep,
             ),
           ],
         );
@@ -508,24 +443,21 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Widget _buildLoginLink() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          'Já tem uma conta? ',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.cinza,
-              ),
+        const Text(
+          'Já tem conta? ',
+          style: TextStyle(color: AppColors.cinza, fontSize: 15),
         ),
-        GestureDetector(
-          onTap: () => Navigator.pushReplacementNamed(context, AppRoutes.login),
-          child: Text(
-            'Entrar',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.lataoClaro,
-                  fontWeight: FontWeight.bold,
-                ),
+        TextButton(
+          onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.login),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
+          child: const Text('Entrar'),
         ),
       ],
     );

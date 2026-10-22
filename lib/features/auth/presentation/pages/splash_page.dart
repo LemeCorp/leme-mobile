@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme_logo.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/usecases/check_auth_usecase.dart';
 
@@ -38,63 +39,36 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.latao,
-              AppColors.superficie,
-              AppColors.background,
-            ],
-          ),
-        ),
+    return const Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 100,
-              height: 100,
-              decoration: const BoxDecoration(
-                color: AppColors.superficie,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.monetization_on_outlined,
-                size: 50,
-                color: AppColors.lataoClaro,
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Finance App',
+            Spacer(flex: 5),
+            LemeMark(size: 72),
+            SizedBox(height: 20),
+            Text(
+              'Leme',
               style: TextStyle(
                 color: AppColors.marfim,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
+                fontSize: 40,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.6,
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 10),
             Text(
-              'Controle financeiro inteligente',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.8),
-                fontSize: 14,
-              ),
+              'Você no comando das suas finanças.',
+              style: TextStyle(color: AppColors.cinza, fontSize: 16),
             ),
-            const SizedBox(height: 48),
-            const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.lataoClaro,
-              ),
+            Spacer(flex: 4),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
+            SizedBox(height: 48),
           ],
         ),
       ),
