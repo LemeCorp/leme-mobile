@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
+import '../../domain/entities/notification.dart' as notification_entity;
 import '../controllers/notification_controller.dart';
 import '../widgets/notification_tile.dart';
 
@@ -15,6 +16,9 @@ class NotificationsPage extends StatefulWidget {
 
 class _NotificationsPageState extends State<NotificationsPage> {
   final _controller = GetIt.instance<NotificationController>();
+
+  // Itens deslizados saem da lista na hora; a API confirma depois.
+  final _dismissedIds = <String>{};
 
   @override
   void initState() {
@@ -36,199 +40,104 @@ class _NotificationsPageState extends State<NotificationsPage> {
     setState(() {});
   }
 
+  Future<void> _markAllAsRead() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final success = await _controller.markAllAsRead();
+    if (!mounted) return;
+    if (success) {
+      showLemeSnackBarOn(messenger, 'Todas as notificações foram lidas');
+      _controller.loadNotifications();
+    } else {
+      showLemeSnackBarOn(messenger, 'Erro ao marcar como lidas', error: true);
+    }
+  }
+
+  Future<void> _delete(notification_entity.Notification notification) async {
+    setState(() => _dismissedIds.add(notification.id));
+    final messenger = ScaffoldMessenger.of(context);
+    final success = await _controller.deleteNotification(notification.id);
+    if (!mounted) return;
+    if (!success) {
+      setState(() => _dismissedIds.remove(notification.id));
+      showLemeSnackBarOn(messenger, 'Erro ao excluir notificação', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        title: const Text(
-          'Notificações',
-          style: TextStyle(
-            color: AppColors.marfim,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        centerTitle: true,
+        title: const Text('Notificações'),
         actions: [
           if (_controller.unreadCount > 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Center(
-                child: TextButton(
-                  onPressed: () async {
-                    final scaffoldMessenger = ScaffoldMessenger.of(context);
-                    final success = await _controller.markAllAsRead();
-                    if (!mounted) return;
-                    if (success) {
-                      scaffoldMessenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('Todas as notificações marcadas como lidas'),
-                          backgroundColor: AppColors.success,
-                        ),
-                      );
-                      _controller.loadNotifications();
-                    }
-                  },
-                  child: const Text(
-                    'Marcar tudo como lido',
-                    style: TextStyle(
-                      color: AppColors.lataoClaro,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            TextButton(onPressed: _markAllAsRead, child: const Text('Ler todas')),
         ],
       ),
-      body: _buildBody(),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: _buildBody(),
+        ),
+      ),
     );
   }
 
   Widget _buildBody() {
-    if (_controller.status == NotificationStatus.loading && _controller.notifications.isEmpty) {
+    final notifications = _controller.notifications
+        .where((n) => !_dismissedIds.contains(n.id))
+        .toList();
+
+    if (_controller.status == NotificationStatus.loading && notifications.isEmpty) {
       return const ShimmerLoading(
+        child: SkeletonCardList(headerHeight: 0, itemHeight: 76, count: 5),
+      );
+    }
+
+    if (_controller.status == NotificationStatus.error && notifications.isEmpty) {
+      return Center(
+        child: LemeErrorState(
+          message: _controller.errorMessage ?? 'Erro ao carregar notificações',
+          onRetry: _controller.loadNotifications,
+        ),
+      );
+    }
+
+    if (notifications.isEmpty) {
+      return const Center(
         child: SingleChildScrollView(
-          child: Column(
-            children: [
-              SizedBox(height: 16),
-              _SkeletonNotificationTile(),
-              _SkeletonNotificationTile(),
-              _SkeletonNotificationTile(),
-            ],
+          child: LemeEmptyState(
+            icon: Icons.notifications_none_rounded,
+            title: 'Tudo em dia',
+            message: 'Avisos de vencimento e resumos do seu mês aparecem aqui.',
           ),
         ),
       );
     }
 
-    if (_controller.status == NotificationStatus.error) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
-            const SizedBox(height: 16),
-            Text(
-              _controller.errorMessage ?? 'Erro ao carregar notificações',
-              style: const TextStyle(color: AppColors.cinza),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _controller.loadNotifications(),
-              child: const Text('Tentar novamente'),
-            ),
-          ],
-        ),
-      );
-    }
+    final unread = notifications.where((n) => !n.read).toList();
+    final read = notifications.where((n) => n.read).toList();
 
-    if (_controller.notifications.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              color: AppColors.cinza.withValues(alpha: 0.5),
-              size: 64,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Nenhuma notificação',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.7),
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    Widget tile(notification_entity.Notification n) => NotificationTile(
+          key: ValueKey(n.id),
+          notification: n,
+          onDismiss: () => _delete(n),
+          onOpened: _controller.loadNotifications,
+        );
 
-    return ListView(
-      children: [
-        if (_controller.unreadCount > 0) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'Não lidas (${_controller.unreadCount})',
-              style: const TextStyle(
-                color: AppColors.marfim,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-        ..._controller.notifications.map(
-          (notification) {
-            return NotificationTile(
-              notification: notification,
-              onDismiss: () async {
-                final success = await _controller.deleteNotification(notification.id);
-                if (success && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Notificação deletada'),
-                      backgroundColor: AppColors.success,
-                    ),
-                  );
-                }
-              },
-            );
-          },
-        ),
-        const SizedBox(height: 32),
-      ],
-    );
-  }
-}
-
-class _SkeletonNotificationTile extends StatelessWidget {
-  const _SkeletonNotificationTile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.superficie.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.nevoa.withValues(alpha: 0.3)),
-      ),
-      child: Row(
+    return RefreshIndicator(
+      onRefresh: _controller.loadNotifications,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.nevoa.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 12,
-                  color: AppColors.nevoa.withValues(alpha: 0.2),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 10,
-                  color: AppColors.nevoa.withValues(alpha: 0.2),
-                ),
-              ],
-            ),
-          ),
+          if (unread.isNotEmpty) ...[
+            LemeGroupLabel('Não lidas · ${unread.length}'),
+            LemeGroup(children: [for (final n in unread) tile(n)]),
+            const SizedBox(height: 22),
+          ],
+          if (read.isNotEmpty) ...[
+            const LemeGroupLabel('Anteriores'),
+            LemeGroup(children: [for (final n in read) tile(n)]),
+          ],
         ],
       ),
     );
