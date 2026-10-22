@@ -3,14 +3,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../domain/entities/asset.dart';
 import '../../domain/entities/asset_projection.dart';
+import '../../domain/entities/portfolio_summary.dart';
 import '../controllers/asset_controller.dart';
-import '../widgets/add_asset_sheet.dart';
 import '../widgets/asset_card.dart';
-import '../widgets/edit_asset_sheet.dart';
+import '../widgets/asset_form_sheet.dart';
 
 class PatrimonyPage extends StatefulWidget {
   const PatrimonyPage({super.key});
@@ -22,13 +24,13 @@ class PatrimonyPage extends StatefulWidget {
 class _PatrimonyPageState extends State<PatrimonyPage> {
   final _controller = GetIt.instance<AssetController>();
   bool _isLoadingProjection = false;
+  bool _isUpdatingPrices = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onStateChanged);
-    _controller.loadAssets();
-    _controller.loadSummary();
+    _reload();
   }
 
   @override
@@ -42,370 +44,284 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
     setState(() {});
   }
 
-  void _onAddAsset() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const AddAssetSheet(),
-    ).then((result) {
-      if (result == true) {
-        _controller.loadAssets();
-        _controller.loadSummary();
-      }
-    });
+  Future<void> _reload() async {
+    await Future.wait([_controller.loadAssets(), _controller.loadSummary()]);
+  }
+
+  void _openForm([Asset? asset]) {
+    showLemeSheet<bool>(context, builder: (_) => AssetFormSheet(asset: asset));
   }
 
   Future<void> _onUpdatePrices() async {
+    setState(() => _isUpdatingPrices = true);
     final messenger = ScaffoldMessenger.of(context);
     final success = await _controller.updatePrices();
     if (!mounted) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Preços atualizados com sucesso!'
-              : _controller.errorMessage ?? 'Erro ao atualizar preços',
-        ),
-        backgroundColor: success ? AppColors.success : AppColors.error,
-      ),
+    setState(() => _isUpdatingPrices = false);
+    showLemeSnackBarOn(
+      messenger,
+      success
+          ? 'Cotações atualizadas'
+          : _controller.errorMessage ?? 'Erro ao atualizar cotações',
+      error: !success,
     );
   }
 
   Future<void> _onShowProjection(Asset asset) async {
     if (_isLoadingProjection) return;
-    _isLoadingProjection = true;
-    setState(() {});
+    setState(() => _isLoadingProjection = true);
 
     await _controller.loadProjection(id: asset.id);
 
-    _isLoadingProjection = false;
     if (!mounted) return;
-    setState(() {});
+    setState(() => _isLoadingProjection = false);
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ProjectionSheet(asset: asset),
-    );
-  }
-
-  void _onEditAsset(Asset asset) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => EditAssetSheet(asset: asset),
-    ).then((result) {
-      if (result == true) {
-        _controller.loadAssets();
-        _controller.loadSummary();
-      }
-    });
+    showLemeSheet<void>(context, builder: (_) => _ProjectionSheet(asset: asset));
   }
 
   Future<void> _onDeleteAsset(Asset asset) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.superficie,
-        title: const Text(
-          'Excluir ativo',
-          style: TextStyle(color: AppColors.marfim),
-        ),
-        content: Text(
-          'Deseja excluir o ativo "${asset.name}"?',
-          style: const TextStyle(color: AppColors.cinza),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.cinza),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Excluir',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showLemeConfirmDialog(
+      context,
+      title: 'Excluir ativo?',
+      message: '"${asset.name}" sairá do seu patrimônio.',
+      confirmLabel: 'Excluir',
+      destructive: true,
     );
-
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (!confirmed || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     final success = await _controller.deleteAsset(id: asset.id);
-    if (!mounted) return;
+    showLemeSnackBarOn(
+      messenger,
+      success ? 'Ativo excluído' : 'Erro ao excluir ativo',
+      error: !success,
+    );
+  }
 
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Ativo excluído com sucesso!'
-              : 'Erro ao excluir ativo',
+  void _showActions(Asset asset) {
+    showLemeActions(
+      context,
+      title: asset.name,
+      subtitle: '${formatMoney(asset.value)} · ${asset.type.displayName}',
+      actions: [
+        LemeSheetAction(
+          icon: Icons.insights_rounded,
+          label: 'Ver projeção de 12 meses',
+          onTap: () => _onShowProjection(asset),
         ),
-        backgroundColor: success ? AppColors.success : AppColors.error,
-      ),
+        LemeSheetAction(
+          icon: Icons.edit_outlined,
+          label: 'Editar ativo',
+          onTap: () => _openForm(asset),
+        ),
+        LemeSheetAction(
+          icon: Icons.delete_outline_rounded,
+          label: 'Excluir ativo',
+          destructive: true,
+          onTap: () => _onDeleteAsset(asset),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Patrimônios'),
+        title: const Text('Patrimônio'),
         actions: [
           IconButton(
-            onPressed: _onUpdatePrices,
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.lataoClaro),
-            tooltip: 'Atualizar preços',
+            tooltip: 'Atualizar cotações',
+            onPressed: _isUpdatingPrices ? null : _onUpdatePrices,
+            icon: _isUpdatingPrices
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync_rounded),
           ),
           IconButton(
-            onPressed: _onAddAsset,
-            icon: const Icon(Icons.add_rounded, color: AppColors.lataoClaro),
+            tooltip: 'Adicionar ativo',
+            onPressed: () => _openForm(),
+            icon: const Icon(Icons.add_rounded),
           ),
         ],
       ),
       body: Stack(
         children: [
-          _buildBody(),
-          if (_isLoadingProjection) _buildLoadingOverlay(),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: _buildBody(),
+            ),
+          ),
+          if (_isLoadingProjection)
+            const Positioned.fill(
+              child: ColoredBox(
+                color: AppColors.scrim,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildLoadingOverlay() {
-    return Container(
-      color: AppColors.background.withValues(alpha: 0.6),
-      child: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(
-              color: AppColors.lataoClaro,
-              strokeWidth: 3,
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Carregando projeção...',
-              style: TextStyle(color: AppColors.cinza, fontSize: 14),
-            ),
-          ],
-        ),
       ),
     );
   }
 
   Widget _buildBody() {
-    if (_controller.status == AssetStatus.loading &&
-        _controller.assets.isEmpty) {
-      return const ShimmerLoading(child: _SkeletonPatrimonyPage());
+    final assets = _controller.assets;
+
+    if (_controller.status == AssetStatus.loading && assets.isEmpty) {
+      return const ShimmerLoading(child: SkeletonCardList(headerHeight: 150));
     }
 
-    if (_controller.status == AssetStatus.error &&
-        _controller.assets.isEmpty) {
+    if (_controller.status == AssetStatus.error && assets.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
-            const SizedBox(height: 16),
-            Text(
-              _controller.errorMessage ?? 'Erro ao carregar ativos',
-              style: const TextStyle(color: AppColors.cinza),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                _controller.loadAssets();
-                _controller.loadSummary();
-              },
-              child: const Text('Tentar novamente'),
-            ),
-          ],
+        child: LemeErrorState(
+          message: _controller.errorMessage ?? 'Erro ao carregar ativos',
+          onRetry: _reload,
         ),
       );
     }
 
-    return RefreshIndicator(
-      color: AppColors.lataoClaro,
-      onRefresh: () async {
-        await _controller.loadAssets();
-        await _controller.loadSummary();
-      },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 120),
-        children: [
-          _buildSummaryCard(),
-          const SizedBox(height: 24),
-          const Text(
-            'Meus Ativos',
-            style: TextStyle(
-              color: AppColors.marfim,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+    if (assets.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          child: LemeEmptyState(
+            icon: Icons.trending_up_rounded,
+            title: 'Comece seu patrimônio',
+            message:
+                'Registre reservas, investimentos e ações para acompanhar quanto rendem e para onde vão.',
+            actionLabel: 'Adicionar ativo',
+            onAction: () => _openForm(),
           ),
-          const SizedBox(height: 12),
-          if (_controller.assets.isEmpty)
-            _buildEmptyState()
-          else
-            ..._controller.assets.map(
-              (asset) => GestureDetector(
-                onTap: _isLoadingProjection ? null : () => _onShowProjection(asset),
-                child: AssetCard(
-                  asset: asset,
-                  onEdit: () => _onEditAsset(asset),
-                  onDelete: () => _onDeleteAsset(asset),
-                ),
-              ),
+        ),
+      );
+    }
+
+    final summary = _controller.summary;
+
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          if (summary != null) ...[
+            _SummaryHeader(summary: summary),
+            if (summary.byType.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _AllocationBar(summary: summary),
+            ],
+            const SizedBox(height: 28),
+          ],
+          const LemeSectionHeader(title: 'Meus ativos'),
+          const SizedBox(height: 10),
+          for (final asset in assets) ...[
+            AssetCard(
+              asset: asset,
+              onTap: _isLoadingProjection ? null : () => _onShowProjection(asset),
+              onOptions: () => _showActions(asset),
             ),
+            const SizedBox(height: 10),
+          ],
         ],
       ),
     );
   }
+}
 
-  Widget _buildSummaryCard() {
-    final summary = _controller.summary;
-    if (summary == null) return const SizedBox.shrink();
+class _SummaryHeader extends StatelessWidget {
+  final PortfolioSummary summary;
 
+  const _SummaryHeader({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
     final isProfit = summary.totalProfit >= 0;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.superficie,
-            AppColors.superficie.withValues(alpha: 0.6),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isProfit
-              ? AppColors.latao.withValues(alpha: 0.5)
-              : AppColors.error.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: _buildSummaryItem(
-                  'Total investido',
-                  'R\$ ${summary.totalInvested.toStringAsFixed(2).replaceAll('.', ',')}',
-                ),
+              const Text(
+                'Valor atual',
+                style: TextStyle(color: AppColors.textoSuave, fontSize: 14),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildSummaryItem(
-                  'Valor atual',
-                  'R\$ ${summary.totalCurrentValue.toStringAsFixed(2).replaceAll('.', ',')}',
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatMoney(summary.totalCurrentValue),
+                  style: AppTextStyles.display.copyWith(fontSize: 40),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: isProfit
-                  ? AppColors.success.withValues(alpha: 0.1)
-                  : AppColors.error.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Lucro/Prejuízo',
-                  style: TextStyle(
-                    color: isProfit ? AppColors.success : AppColors.error,
-                    fontSize: 13,
-                  ),
-                ),
-                Text(
-                  '${isProfit ? '+' : '-'}R\$ ${summary.totalProfit.abs().toStringAsFixed(2).replaceAll('.', ',')} (${summary.profitPercentage.toStringAsFixed(2)}%)',
-                  style: TextStyle(
-                    color: isProfit ? AppColors.success : AppColors.error,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryItem(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: AppColors.cinza.withValues(alpha: 0.7),
-            fontSize: 12,
-          ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppColors.marfim,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            LemePill(
+              height: 28,
+              icon: isProfit ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+              tone: isProfit ? LemeTone.success : LemeTone.error,
+              label: '${formatSignedMoney(summary.totalProfit)} · '
+                  '${formatPercent(summary.profitPercentage, decimals: 2)}',
+            ),
+            Text(
+              'Investido ${formatMoney(summary.totalInvested)}',
+              style: const TextStyle(color: AppColors.cinza, fontSize: 13),
+            ),
+          ],
         ),
       ],
     );
   }
+}
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 48),
-        child: Column(
-          children: [
-            Icon(
-              Icons.account_balance_rounded,
-              size: 64,
-              color: AppColors.lataoClaro.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Nenhum ativo cadastrado',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.7),
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Toque em + para adicionar',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.5),
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
+class _AllocationBar extends StatelessWidget {
+  final PortfolioSummary summary;
+
+  const _AllocationBar({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
+    final byType = [...summary.byType]
+      ..sort((a, b) => b.currentValue.compareTo(a.currentValue));
+    final total = byType.fold<double>(0, (sum, t) => sum + t.currentValue);
+    String share(double v) => total <= 0 ? '0%' : formatPercent(v / total * 100);
+
+    return Semantics(
+      label: 'Alocação: ${byType.map((t) => '${t.type.displayName} ${share(t.currentValue)}').join(', ')}',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LemeSegmentBar(
+            segments: [
+              for (final t in byType)
+                LemeBarSegment(t.currentValue, assetTypeColor(t.type)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              for (final t in byType)
+                LemeLegendItem(
+                  color: assetTypeColor(t.type),
+                  label: '${t.type.displayName} ${share(t.currentValue)}',
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -414,158 +330,87 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
 class _ProjectionSheet extends StatelessWidget {
   final Asset asset;
 
-  static const _monthNames = [
-    'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
-    'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
-  ];
-
   const _ProjectionSheet({required this.asset});
 
   @override
   Widget build(BuildContext context) {
-    final controller = GetIt.instance<AssetController>();
-    final projection = controller.projection;
-    final projectedValues =
-        projection?.projectedValues ?? const <ProjectedValue>[];
-    final minValue = projectedValues.isEmpty
-        ? 0.0
-        : projectedValues.map((e) => e.value).reduce(min);
-    final maxValue = projectedValues.isEmpty
-        ? 0.0
-        : projectedValues.map((e) => e.value).reduce(max);
+    final projection = GetIt.instance<AssetController>().projection;
+    final values = projection?.projectedValues ?? const <ProjectedValue>[];
+    final minValue = values.isEmpty ? 0.0 : values.map((e) => e.value).reduce(min);
+    final maxValue = values.isEmpty ? 0.0 : values.map((e) => e.value).reduce(max);
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.72,
-      ),
-      padding: const EdgeInsets.all(20),
-      decoration: const BoxDecoration(
-        color: AppColors.superficie,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Projeção - ${asset.name}',
-                  style: const TextStyle(
-                    color: AppColors.marfim,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+      child: LemeSheet(
+        title: 'Projeção',
+        child: projection == null
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text(
+                    'Projeção indisponível para este ativo.',
+                    style: AppTextStyles.body,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: AppColors.cinza),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (projection == null)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 24),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.lataoClaro,
+                  Text(asset.name, style: AppTextStyles.sectionTitle),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: LemeStat(
+                          label: 'Valor atual',
+                          value: formatMoney(projection.currentValue),
                         ),
                       ),
-                    )
-                  else ...[
-                    _buildProjectionInfo(projection),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Projeção para 12 meses:',
-                      style: TextStyle(
-                        color: AppColors.cinza,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...projection.projectedValues.map(
-                      (pv) => _ProjectionBarItem(
-                        monthName: _monthNames[(pv.month - 1) % 12],
-                        value: pv.value,
-                        minValue: minValue,
-                        maxValue: maxValue,
-                      ),
-                    ),
-                  ],
+                      if (values.isNotEmpty)
+                        Expanded(
+                          child: LemeStat(
+                            label: 'Em 12 meses',
+                            value: formatMoney(values.last.value),
+                            valueColor: AppColors.success,
+                          ),
+                        ),
+                      if (projection.rate != null)
+                        Expanded(
+                          child: LemeStat(
+                            label: 'Taxa',
+                            value: '${formatPercent(projection.rate!, decimals: 2)} '
+                                '${projection.rateType ?? ''}'.trim(),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  LemeGroup(
+                    children: [
+                      for (final pv in values)
+                        _ProjectionRow(
+                          month: pv.month,
+                          value: pv.value,
+                          minValue: minValue,
+                          maxValue: maxValue,
+                        ),
+                    ],
+                  ),
                 ],
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProjectionInfo(AssetProjection projection) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.background.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Valor atual',
-                style: TextStyle(color: AppColors.cinza, fontSize: 12),
-              ),
-              Text(
-                'R\$ ${projection.currentValue.toStringAsFixed(2).replaceAll('.', ',')}',
-                style: const TextStyle(
-                  color: AppColors.marfim,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          if (projection.rate != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Taxa',
-                  style: TextStyle(color: AppColors.cinza, fontSize: 12),
-                ),
-                Text(
-                  '${projection.rate!.toStringAsFixed(2)}% ${projection.rateType ?? ''}',
-                  style: const TextStyle(color: AppColors.lataoClaro),
-                ),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }
 }
 
-class _ProjectionBarItem extends StatelessWidget {
-  final String monthName;
+class _ProjectionRow extends StatelessWidget {
+  final int month;
   final double value;
   final double minValue;
   final double maxValue;
 
-  const _ProjectionBarItem({
-    required this.monthName,
+  const _ProjectionRow({
+    required this.month,
     required this.value,
     required this.minValue,
     required this.maxValue,
@@ -574,91 +419,38 @@ class _ProjectionBarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final range = maxValue - minValue;
-    final factor = range <= 0
-        ? 1.0
-        : 0.12 + ((value - minValue) / range) * 0.88;
+    final factor = range <= 0 ? 1.0 : 0.12 + ((value - minValue) / range) * 0.88;
+    final label = monthShortNames[(month - 1) % 12];
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                width: 42,
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.latao.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  monthName,
-                  style: const TextStyle(
-                    color: AppColors.marfim,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 36,
+              child: Text(
+                '${label[0].toUpperCase()}${label.substring(1)}',
+                style: const TextStyle(color: AppColors.cinza, fontSize: 13),
               ),
-              Text(
-                'R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')}',
+            ),
+            Expanded(child: LemeProgressBar(value: factor, height: 6)),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 104,
+              child: Text(
+                formatMoney(value),
+                textAlign: TextAlign.right,
                 style: const TextStyle(
                   color: AppColors.marfim,
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Container(
-            height: 8,
-            decoration: BoxDecoration(
-              color: AppColors.background.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(4),
             ),
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: factor,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.latao, AppColors.lataoClaro],
-                  ),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SkeletonPatrimonyPage extends StatelessWidget {
-  const _SkeletonPatrimonyPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 120),
-      children: [
-        const SkeletonBox(width: double.infinity, height: 140, borderRadius: 20),
-        const SizedBox(height: 24),
-        const SkeletonBox(width: 120, height: 18),
-        const SizedBox(height: 12),
-        ...List.generate(
-          3,
-          (_) => const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: SkeletonBox(width: double.infinity, height: 120, borderRadius: 16),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

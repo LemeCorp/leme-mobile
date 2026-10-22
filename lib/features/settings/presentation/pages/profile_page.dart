@@ -5,7 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../auth/domain/usecases/update_profile_usecase.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -48,13 +48,7 @@ class _ProfilePageState extends State<ProfilePage> {
     _lastNameController.text = await _storage.read(key: 'user_lastName') ?? '';
     _emailController.text = await _storage.read(key: 'user_email') ?? '';
     _phoneController.text = await _storage.read(key: 'user_phone') ?? '';
-    setState(() {});
-  }
-
-  String get _initial {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return '?';
-    return name[0].toUpperCase();
+    if (mounted) setState(() {});
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -65,47 +59,28 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showAvatarOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.elevado,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: AppColors.latao),
-                title: const Text('Câmera', style: TextStyle(color: AppColors.marfim)),
-                onTap: () {
-                  Navigator.pop(context);
-                  _pickImage(ImageSource.camera);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: AppColors.latao),
-                title: const Text('Galeria', style: TextStyle(color: AppColors.marfim)),
-                onTap: () {
-                  Navigator.pop(context);
-                  _pickImage(ImageSource.gallery);
-                },
-              ),
-              if (_avatarFile != null || _initial != '?')
-                ListTile(
-                  leading: const Icon(Icons.delete_outline, color: AppColors.error),
-                  title: const Text('Remover avatar', style: TextStyle(color: AppColors.error)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() => _avatarFile = null);
-                  },
-                ),
-            ],
-          ),
+    showLemeActions(
+      context,
+      title: 'Foto do perfil',
+      actions: [
+        LemeSheetAction(
+          icon: Icons.photo_camera_outlined,
+          label: 'Tirar foto',
+          onTap: () => _pickImage(ImageSource.camera),
         ),
-      ),
+        LemeSheetAction(
+          icon: Icons.photo_library_outlined,
+          label: 'Escolher da galeria',
+          onTap: () => _pickImage(ImageSource.gallery),
+        ),
+        if (_avatarFile != null)
+          LemeSheetAction(
+            icon: Icons.delete_outline_rounded,
+            label: 'Remover foto',
+            destructive: true,
+            onTap: () => setState(() => _avatarFile = null),
+          ),
+      ],
     );
   }
 
@@ -123,25 +98,26 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _onSave() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final userId = _userId;
+    if (userId == null) {
+      showLemeSnackBar(context, 'Sessão expirada. Entre novamente.', error: true);
+      return;
+    }
+
     setState(() => _isLoading = true);
+    final messenger = ScaffoldMessenger.of(context);
 
     final useCase = GetIt.instance<UpdateProfileUseCase>();
     final result = await useCase.execute(
-      id: _userId!,
+      id: userId,
       name: _nameController.text.trim(),
       lastName: _lastNameController.text.trim(),
       email: _emailController.text.trim(),
       phone: _phoneController.text.trim(),
     );
 
-    if (!mounted) return;
-
-    result.fold(
-      (error) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: AppColors.error),
-        );
-      },
+    await result.fold(
+      (error) async => showLemeSnackBarOn(messenger, error, error: true),
       (user) async {
         await _storage.write(key: 'user_name', value: user.name);
         await _storage.write(key: 'user_lastName', value: user.lastName);
@@ -149,14 +125,7 @@ class _ProfilePageState extends State<ProfilePage> {
         if (user.phone != null) {
           await _storage.write(key: 'user_phone', value: user.phone!);
         }
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Perfil atualizado com sucesso!'),
-              backgroundColor: AppColors.success,
-            ),
-          );
-        }
+        showLemeSnackBarOn(messenger, 'Perfil atualizado');
       },
     );
 
@@ -166,115 +135,86 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Perfil')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Form(
               key: _formKey,
               child: Column(
                 children: [
-                  GestureDetector(
-                    onTap: _showAvatarOptions,
-                    child: Stack(
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                       children: [
-                        CircleAvatar(
-                          radius: 48,
-                          backgroundColor: AppColors.latao,
-                          backgroundImage:
-                              _avatarFile != null ? FileImage(_avatarFile!) : null,
-                          child: _avatarFile == null
-                              ? Text(
-                                  _initial,
-                                  style: const TextStyle(
-                                    color: AppColors.marfim,
-                                    fontSize: 40,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                )
-                              : null,
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: AppColors.latao,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              size: 20,
-                              color: AppColors.marfim,
+                        Center(
+                          child: Semantics(
+                            button: true,
+                            label: 'Alterar foto do perfil',
+                            excludeSemantics: true,
+                            child: InkWell(
+                              onTap: _showAvatarOptions,
+                              borderRadius: BorderRadius.circular(28),
+                              child: ValueListenableBuilder(
+                                valueListenable: _nameController,
+                                builder: (_, value, _) => LemeAvatar(
+                                  name: value.text,
+                                  size: 88,
+                                  image: _avatarFile == null ? null : FileImage(_avatarFile!),
+                                ),
+                              ),
                             ),
                           ),
+                        ),
+                        Center(
+                          child: TextButton(
+                            onPressed: _showAvatarOptions,
+                            child: const Text('Alterar foto'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        LemeTextField(
+                          label: 'Nome',
+                          controller: _nameController,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => _validateRequired(v, 'Nome'),
+                        ),
+                        const SizedBox(height: 18),
+                        LemeTextField(
+                          label: 'Sobrenome',
+                          controller: _lastNameController,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 18),
+                        LemeTextField(
+                          label: 'E-mail',
+                          controller: _emailController,
+                          prefixIcon: Icons.mail_outline_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          validator: _validateEmail,
+                        ),
+                        const SizedBox(height: 18),
+                        LemeTextField(
+                          label: 'Celular',
+                          controller: _phoneController,
+                          prefixIcon: Icons.phone_outlined,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.done,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 32),
-                  TextFormField(
-                    controller: _nameController,
-                    style: const TextStyle(color: AppColors.marfim),
-                    decoration: const InputDecoration(
-                      labelText: 'Nome',
-                      prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.cinza),
-                    ),
-                    validator: (v) => _validateRequired(v, 'Nome'),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _lastNameController,
-                    style: const TextStyle(color: AppColors.marfim),
-                    decoration: const InputDecoration(
-                      labelText: 'Sobrenome',
-                      prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.cinza),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _emailController,
-                    style: const TextStyle(color: AppColors.marfim),
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'E-mail',
-                      prefixIcon: Icon(Icons.email_outlined, color: AppColors.cinza),
-                    ),
-                    validator: _validateEmail,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _phoneController,
-                    style: const TextStyle(color: AppColors.marfim),
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Celular',
-                      prefixIcon: Icon(Icons.phone_outlined, color: AppColors.cinza),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _onSave,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: AppColors.background,
-                              ),
-                            )
-                          : const Text(
-                              'Salvar',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: LemePrimaryButton(
+                      label: 'Salvar alterações',
+                      loading: _isLoading,
+                      onPressed: _onSave,
                     ),
                   ),
                 ],

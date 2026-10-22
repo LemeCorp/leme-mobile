@@ -3,6 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../controllers/reports_controller.dart';
 
 class AiChatSheet extends StatefulWidget {
@@ -25,7 +26,8 @@ class _AiChatSheetState extends State<AiChatSheet> {
     super.initState();
     _messages.add(
       const _ChatMessage(
-        text: 'Olá! Sou o assistente financeiro. Como posso ajudar você a analisar seus gastos hoje?',
+        text: 'Olá! Sou o assistente do Leme. Posso analisar seus gastos, '
+            'comparar meses ou sugerir onde economizar. O que você quer saber?',
         isUser: false,
       ),
     );
@@ -60,7 +62,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
       _isLoading = false;
       _messages.add(
         _ChatMessage(
-          text: response ?? 'Erro ao obter resposta. Tente novamente.',
+          text: response ?? 'Não consegui responder agora. Tente novamente.',
           isUser: false,
           isError: response == null,
         ),
@@ -83,94 +85,28 @@ class _AiChatSheetState extends State<AiChatSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      decoration: const BoxDecoration(
-        color: AppColors.superficie,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        children: [
-          _buildHeader(),
-          _buildToggleRow(),
-          const Divider(color: AppColors.linha, height: 1),
-          Expanded(child: _buildMessages()),
-          _buildInputBar(),
-        ],
-      ),
-    );
-  }
+    final height = MediaQuery.sizeOf(context).height * 0.8;
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.lataoClaro.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: AppColors.lataoClaro,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Text(
-                'Assistente IA',
-                style: TextStyle(
-                  color: AppColors.marfim,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close, color: AppColors.cinza),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToggleRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline,
-            size: 16,
-            color: AppColors.cinza.withValues(alpha: 0.7),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Enviar dados dos relatórios',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.9),
-                fontSize: 13,
-              ),
-            ),
-          ),
-            SizedBox(
-            height: 24,
-            child: Switch.adaptive(
+    return LemeSheet(
+      title: 'Assistente',
+      scrollable: false,
+      contentPadding: EdgeInsets.zero,
+      child: SizedBox(
+        height: height,
+        child: Column(
+          children: [
+            LemeSwitchRow(
+              title: 'Usar meus relatórios',
+              subtitle: 'Envia gastos e ciclos para respostas mais precisas',
               value: _includeReportsData,
-              activeTrackColor: AppColors.lataoClaro,
               onChanged: (v) => setState(() => _includeReportsData = v),
+              padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
             ),
-          ),
-        ],
+            const Divider(height: 1),
+            Expanded(child: _buildMessages()),
+            _buildInputBar(),
+          ],
+        ),
       ),
     );
   }
@@ -178,78 +114,64 @@ class _AiChatSheetState extends State<AiChatSheet> {
   Widget _buildMessages() {
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
       itemCount: _messages.length + (_isLoading ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == _messages.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.lataoClaro,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                SizedBox(width: 8),
-                Text(
-                  'Pensando...',
-                  style: TextStyle(color: AppColors.cinza, fontSize: 13),
-                ),
+                SizedBox(width: 10),
+                Text('Pensando…', style: TextStyle(color: AppColors.cinza, fontSize: 14)),
               ],
             ),
           );
         }
-
-        final msg = _messages[index];
-        return _ChatBubble(message: msg);
+        return _ChatBubble(message: _messages[index]);
       },
     );
   }
 
   Widget _buildInputBar() {
     return Container(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 8,
-        top: 8,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 8,
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
       decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: AppColors.divisor)),
       ),
       child: Row(
         children: [
           Expanded(
             child: TextField(
               controller: _messageController,
-              style: const TextStyle(color: AppColors.marfim, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Digite sua pergunta...',
-                hintStyle: TextStyle(
-                  color: AppColors.cinza.withValues(alpha: 0.5),
-                  fontSize: 14,
-                ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              ),
+              minLines: 1,
+              maxLines: 4,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _onSend(),
+              style: const TextStyle(color: AppColors.marfim, fontSize: 15),
+              decoration: const InputDecoration(
+                hintText: 'Pergunte sobre seus gastos…',
+                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              ),
             ),
           ),
+          const SizedBox(width: 8),
           IconButton(
+            tooltip: 'Enviar',
             onPressed: _isLoading ? null : _onSend,
-            icon: Icon(
-              Icons.send_rounded,
-              color: _isLoading
-                  ? AppColors.nevoa
-                  : AppColors.lataoClaro,
+            style: IconButton.styleFrom(
+              fixedSize: const Size(48, 48),
+              backgroundColor: AppColors.marfim,
+              foregroundColor: AppColors.background,
+              disabledBackgroundColor: AppColors.linha,
+              disabledForegroundColor: AppColors.cinza,
             ),
+            icon: const Icon(Icons.arrow_upward_rounded),
           ),
         ],
       ),
@@ -276,37 +198,33 @@ class _ChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const radius = Radius.circular(18);
     return Align(
       alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: message.isUser
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
-            : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
         ),
         decoration: BoxDecoration(
-          color: message.isUser
-              ? AppColors.latao
-              : AppColors.background,
+          color: message.isUser ? AppColors.marfim : AppColors.background,
+          border: message.isError
+              ? Border.all(color: AppColors.error.withValues(alpha: 0.5))
+              : null,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: message.isUser
-                ? const Radius.circular(16)
-                : Radius.zero,
-            bottomRight: message.isUser
-                ? Radius.zero
-                : const Radius.circular(16),
+            topLeft: radius,
+            topRight: radius,
+            bottomLeft: message.isUser ? radius : const Radius.circular(4),
+            bottomRight: message.isUser ? const Radius.circular(4) : radius,
           ),
         ),
         child: message.isUser
             ? Text(
                 message.text,
                 style: const TextStyle(
-                  color: AppColors.marfim,
-                  fontSize: 14,
+                  color: AppColors.background,
+                  fontSize: 15,
                   height: 1.4,
                 ),
               )
@@ -314,61 +232,48 @@ class _ChatBubble extends StatelessWidget {
                 data: message.text,
                 selectable: true,
                 styleSheet: MarkdownStyleSheet(
-                  textAlign: WrapAlignment.start,
-                  p: const TextStyle(
-                    color: AppColors.marfim,
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
+                  p: const TextStyle(color: AppColors.marfim, fontSize: 15, height: 1.5),
                   h1: const TextStyle(
-                    color: AppColors.lataoClaro,
+                    color: AppColors.marfim,
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     height: 1.4,
                   ),
                   h2: const TextStyle(
-                    color: AppColors.lataoClaro,
+                    color: AppColors.marfim,
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     height: 1.4,
                   ),
                   h3: const TextStyle(
-                    color: AppColors.lataoClaro,
+                    color: AppColors.marfim,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
                   strong: const TextStyle(
                     color: AppColors.lataoClaro,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
-                  em: const TextStyle(
-                    fontStyle: FontStyle.italic,
-                  ),
+                  em: const TextStyle(fontStyle: FontStyle.italic),
+                  a: const TextStyle(color: AppColors.lataoClaro),
                   code: const TextStyle(
-                    color: AppColors.latao,
+                    color: AppColors.lataoClaro,
                     fontSize: 13,
                     fontFamily: 'monospace',
                     backgroundColor: AppColors.elevado,
                   ),
                   codeblockDecoration: BoxDecoration(
-                    color: AppColors.superficie,
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.elevado,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   blockquoteDecoration: BoxDecoration(
-                    color: AppColors.latao.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.elevado,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  listBullet: const TextStyle(
-                    color: AppColors.lataoClaro,
-                  ),
-                  horizontalRuleDecoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: AppColors.nevoa.withValues(alpha: 0.5),
-                        width: 1,
-                      ),
-                    ),
+                  listBullet: const TextStyle(color: AppColors.lataoClaro),
+                  horizontalRuleDecoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: AppColors.linha)),
                   ),
                 ),
               ),

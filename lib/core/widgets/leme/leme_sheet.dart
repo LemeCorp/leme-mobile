@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_theme.dart';
+import 'leme_surface.dart';
+
+/// Abre uma sheet do Leme ocupando só a altura necessária.
+Future<T?> showLemeSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: builder,
+  );
+}
+
+/// Estrutura das sheets: alça, título com botão de fechar, conteúdo rolável e
+/// rodapé fixo (botão principal). Campos internos usam fundo carvão.
+class LemeSheet extends StatelessWidget {
+  final String? title;
+  final Widget child;
+  final Widget? footer;
+  final List<Widget> actions;
+  final bool scrollable;
+  final EdgeInsetsGeometry contentPadding;
+
+  const LemeSheet({
+    super.key,
+    this.title,
+    required this.child,
+    this.footer,
+    this.actions = const [],
+    this.scrollable = true,
+    this.contentPadding = const EdgeInsets.fromLTRB(20, 4, 20, 8),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    final bottomSafe = keyboard > 0 ? 0.0 : media.padding.bottom;
+    final base = Theme.of(context);
+
+    final body = Padding(padding: contentPadding, child: child);
+
+    return Theme(
+      data: base.copyWith(
+        inputDecorationTheme: AppTheme.inputTheme(
+          fill: AppColors.background,
+          radius: 14,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: Material(
+          color: AppColors.superficie,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.grafite,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 10, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(title!, style: AppTextStyles.sheetTitle),
+                        ),
+                      ),
+                      ...actions,
+                      IconButton(
+                        tooltip: 'Fechar',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.close_rounded,
+                            color: AppColors.textoSuave, size: 22),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                const SizedBox(height: 12),
+              if (scrollable)
+                Flexible(child: SingleChildScrollView(child: body))
+              else
+                Flexible(child: body),
+              if (footer != null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomSafe),
+                  child: footer,
+                )
+              else
+                SizedBox(height: 12 + bottomSafe),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ação de um menu em sheet ("Editar", "Excluir").
+class LemeSheetAction {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  const LemeSheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
+}
+
+/// Menu de ações em sheet. A ação roda depois que a sheet fecha.
+Future<void> showLemeActions(
+  BuildContext context, {
+  required String title,
+  String? subtitle,
+  required List<LemeSheetAction> actions,
+}) async {
+  final chosen = await showLemeSheet<LemeSheetAction>(
+    context,
+    builder: (sheetContext) => LemeSheet(
+      title: title,
+      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(subtitle, style: AppTextStyles.body),
+            ),
+          LemeGroup(
+            children: [
+              for (final action in actions)
+                InkWell(
+                  onTap: () => Navigator.of(sheetContext).pop(action),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                    child: Row(
+                      children: [
+                        Icon(
+                          action.icon,
+                          size: 22,
+                          color: action.destructive
+                              ? AppColors.error
+                              : AppColors.lataoClaro,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            action.label,
+                            style: AppTextStyles.rowTitle.copyWith(
+                              color: action.destructive
+                                  ? AppColors.error
+                                  : AppColors.marfim,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+  chosen?.onTap();
+}

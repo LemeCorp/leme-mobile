@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/controllers/notification_badge_controller.dart';
 
+/// Saudação com avatar (abre Configurações) e atalho para notificações.
 class HomeHeader extends StatefulWidget {
   final String greeting;
   final String userName;
-  final VoidCallback? onMenuPressed;
-  final VoidCallback? onReload;
+  final VoidCallback? onOpenSettings;
 
   const HomeHeader({
     super.key,
     required this.greeting,
     required this.userName,
-    this.onMenuPressed,
-    this.onReload,
+    this.onOpenSettings,
   });
 
   @override
@@ -49,103 +49,71 @@ class _HomeHeaderState extends State<HomeHeader> {
 
   @override
   Widget build(BuildContext context) {
+    final unread = _badgeController.unreadCount;
+    final name = widget.userName.isEmpty ? 'Olá' : widget.userName;
+
     return Row(
       children: [
-        GestureDetector(
-          onTap: widget.onMenuPressed,
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: const BoxDecoration(
-              color: AppColors.lataoClaro,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.account_balance_wallet_outlined,
-              color: AppColors.background,
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: '${widget.greeting}, $name. Abrir configurações',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: widget.onOpenSettings,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    LemeAvatar(name: widget.userName),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${widget.greeting},',
+                            style: const TextStyle(
+                              color: AppColors.cinza,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.marfim,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
         const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.greeting,
-                style: const TextStyle(
-                  color: AppColors.cinza,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                widget.userName,
-                style: const TextStyle(
-                  color: AppColors.marfim,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Stack(
-          children: [
-            IconButton(
-              tooltip: 'Notificações',
-              onPressed: () {
-                Navigator.of(context).pushNamed(AppRoutes.notifications);
-              },
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: AppColors.marfim,
-              ),
-            ),
-            if (_badgeController.unreadCount > 0)
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    _badgeController.unreadCount > 99
-                        ? '99+'
-                        : '${_badgeController.unreadCount}',
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(width: 4),
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: widget.onReload,
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.lataoClaro.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.refresh_rounded,
-              color: AppColors.lataoClaro,
-              size: 20,
-            ),
-          ),
+        LemeOutlineIconButton(
+          icon: Icons.notifications_none_rounded,
+          tooltip: unread > 0
+              ? 'Notificações, $unread não lidas'
+              : 'Notificações',
+          showBadge: unread > 0,
+          badgeLabel: unread > 99 ? '99+' : '$unread',
+          onPressed: () async {
+            await Navigator.of(context).pushNamed(AppRoutes.notifications);
+            _badgeController.loadUnreadCount();
+          },
         ),
       ],
     );
   }
 }
-

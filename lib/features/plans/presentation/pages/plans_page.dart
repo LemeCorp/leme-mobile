@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../domain/entities/plan.dart';
 import '../controllers/plans_controller.dart';
@@ -24,49 +26,26 @@ class _PlansPageState extends State<PlansPage> {
     });
   }
 
+  bool _isCurrent(Plan plan) =>
+      _controller.currentPlan?.id == plan.id ||
+      _controller.currentPlan?.type == plan.type;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Planos de Assinatura'),
-      ),
+      appBar: AppBar(title: const Text('Plano de assinatura')),
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
           if (_controller.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.lataoClaro,
-              ),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (_controller.errorMessage != null && _controller.plans.isEmpty) {
             return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      color: AppColors.error,
-                      size: 48,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      _controller.errorMessage!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.marfim),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => _controller.loadPlans(),
-                      child: const Text('Tentar novamente'),
-                    ),
-                  ],
-                ),
+              child: LemeErrorState(
+                message: _controller.errorMessage!,
+                onRetry: _controller.loadPlans,
               ),
             );
           }
@@ -74,37 +53,30 @@ class _PlansPageState extends State<PlansPage> {
           final plans = _controller.plans;
 
           return RefreshIndicator(
-            color: AppColors.lataoClaro,
-            backgroundColor: AppColors.superficie,
-            onRefresh: () => _controller.loadPlans(),
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Escolha o melhor plano para sua jornada financeira',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.cinza,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
+            onRefresh: _controller.loadPlans,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                  children: [
+                    const Text(
+                      'Escolha o plano que acompanha o seu momento. Você pode trocar quando quiser.',
+                      style: AppTextStyles.body,
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  for (final plan in plans) ...[
-                    _PlanCard(
-                      plan: plan,
-                      isCurrentPlan: _controller.currentPlan?.id == plan.id ||
-                          _controller.currentPlan?.type == plan.type,
-                      isSubscribing: _controller.isSubscribing,
-                      onSelect: () => _confirmPlanChange(plan),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
+                    for (final plan in plans) ...[
+                      _PlanCard(
+                        plan: plan,
+                        isCurrentPlan: _isCurrent(plan),
+                        isSubscribing: _controller.isSubscribing,
+                        onSelect: () => _confirmPlanChange(plan),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                   ],
-                  const SizedBox(height: 16),
-                ],
+                ),
               ),
             ),
           );
@@ -113,60 +85,27 @@ class _PlansPageState extends State<PlansPage> {
     );
   }
 
-  void _confirmPlanChange(Plan plan) {
-    final isCurrent = _controller.currentPlan?.id == plan.id ||
-        _controller.currentPlan?.type == plan.type;
+  Future<void> _confirmPlanChange(Plan plan) async {
+    if (_isCurrent(plan)) return;
 
-    if (isCurrent) return;
+    final confirmed = await showLemeConfirmDialog(
+      context,
+      title: 'Mudar para ${plan.name}?',
+      message: plan.price == 0
+          ? 'Seu plano passa a ser o ${plan.name}, sem custo.'
+          : 'Seu plano passa a ser o ${plan.name} por ${formatMoney(plan.price)}/mês.',
+      confirmLabel: 'Confirmar',
+    );
+    if (!confirmed || !mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.superficie,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Mudar para ${plan.name}?',
-          style: const TextStyle(color: AppColors.marfim, fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          'Deseja alterar seu plano para ${plan.name} (${plan.formattedPrice})?',
-          style: const TextStyle(color: AppColors.cinza),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.cinza),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.lataoClaro,
-              foregroundColor: AppColors.background,
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final success = await _controller.subscribe(plan);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor:
-                        success ? AppColors.latao : AppColors.error,
-                    content: Text(
-                      success
-                          ? 'Plano ${plan.name} ativado com sucesso!'
-                          : (_controller.errorMessage ?? 'Erro ao alterar plano'),
-                      style: const TextStyle(color: AppColors.marfim),
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
+    final messenger = ScaffoldMessenger.of(context);
+    final success = await _controller.subscribe(plan);
+    showLemeSnackBarOn(
+      messenger,
+      success
+          ? 'Plano ${plan.name} ativado'
+          : (_controller.errorMessage ?? 'Erro ao alterar plano'),
+      error: !success,
     );
   }
 }
@@ -184,168 +123,94 @@ class _PlanCard extends StatelessWidget {
     required this.onSelect,
   });
 
-  Color get _accentColor {
-    if (plan.isFree) return AppColors.cinza;
-    if (plan.isPlus) return AppColors.lataoClaro;
-    return AppColors.marfim;
-  }
-
-  String get _iconEmoji {
-    if (plan.isFree) return '🟢';
-    if (plan.isPlus) return '🔵';
-    return '🟣';
+  IconData get _icon {
+    if (plan.isFree) return Icons.sailing_outlined;
+    if (plan.isPlus) return Icons.explore_outlined;
+    return Icons.workspace_premium_outlined;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.superficie,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isCurrentPlan ? _accentColor : AppColors.nevoa.withValues(alpha: 0.3),
-          width: isCurrentPlan ? 2 : 1,
-        ),
-      ),
-      padding: const EdgeInsets.all(20),
+    return LemeCard(
+      radius: 24,
+      border: isCurrentPlan
+          ? const BorderSide(color: AppColors.lataoClaro, width: 1.5)
+          : null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: _accentColor.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _iconEmoji,
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    plan.name,
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+              LemeIconBox(icon: _icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(plan.name, style: AppTextStyles.sheetTitle),
               ),
-              if (isCurrentPlan)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _accentColor.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: _accentColor, width: 1),
-                  ),
-                  child: Text(
-                    'Plano Atual',
-                    style: TextStyle(
-                      color: _accentColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+              if (isCurrentPlan) const LemePill(label: 'Plano atual'),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            plan.formattedPrice,
-            style: TextStyle(
-              color: _accentColor,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+          const SizedBox(height: 16),
+          Text.rich(
+            TextSpan(
+              text: formatMoney(plan.price),
+              children: [
+                const TextSpan(
+                    text: ' /mês',
+                    style: TextStyle(
+                      color: AppColors.cinza,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0,
+                    ),
+                  ),
+              ],
             ),
+            style: AppTextStyles.amount.copyWith(fontSize: 28),
           ),
           if (plan.description != null && plan.description!.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              plan.description!,
-              style: TextStyle(
-                color: AppColors.marfim.withValues(alpha: 0.8),
-                fontSize: 14,
-              ),
-            ),
+            Text(plan.description!, style: AppTextStyles.body.copyWith(fontSize: 14)),
           ],
           if (plan.features.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Divider(
-              color: AppColors.linha.withValues(alpha: 0.3),
-              height: 1,
-            ),
-            const SizedBox(height: 12),
-            for (final feature in plan.features) ...[
+            const Divider(height: 1),
+            const SizedBox(height: 14),
+            for (final feature in plan.features)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      feature.included
-                          ? Icons.check_circle_rounded
-                          : Icons.cancel_outlined,
-                      size: 18,
-                      color: feature.included
-                          ? _accentColor
-                          : AppColors.cinza.withValues(alpha: 0.4),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        feature.name,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: feature.included
-                              ? AppColors.marfim
-                              : AppColors.cinza.withValues(alpha: 0.5),
-                          decoration: feature.included
-                              ? null
-                              : TextDecoration.lineThrough,
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: MergeSemantics(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        feature.included ? Icons.check_rounded : Icons.close_rounded,
+                        size: 18,
+                        semanticLabel: feature.included ? 'Incluso' : 'Não incluso',
+                        color: feature.included ? AppColors.success : AppColors.nevoa,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          feature.name,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: feature.included ? AppColors.marfim : AppColors.cinza,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ],
           ],
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isCurrentPlan
-                    ? AppColors.nevoa.withValues(alpha: 0.4)
-                    : _accentColor,
-                foregroundColor: isCurrentPlan
-                    ? AppColors.cinza
-                    : AppColors.background,
-                elevation: isCurrentPlan ? 0 : 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: isCurrentPlan || isSubscribing ? null : onSelect,
-              child: Text(
-                isCurrentPlan ? 'Seu Plano Atual' : 'Escolher ${plan.name}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
+          const SizedBox(height: 18),
+          if (isCurrentPlan)
+            const LemeSecondaryButton(label: 'Seu plano atual')
+          else
+            LemePrimaryButton(
+              label: 'Escolher ${plan.name}',
+              onPressed: isSubscribing ? null : onSelect,
             ),
-          ),
         ],
       ),
     );

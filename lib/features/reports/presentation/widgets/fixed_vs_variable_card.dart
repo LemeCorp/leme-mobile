@@ -1,32 +1,46 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/theme/app_theme.dart';
+import '../../../../core/formatters/display_formatters.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../domain/entities/chart_fixed_vs_variable.dart';
 import 'section_card.dart';
 
 class FixedVsVariableCard extends StatelessWidget {
   final ChartFixedVsVariable data;
+  final String? caption;
 
-  const FixedVsVariableCard({super.key, required this.data});
+  const FixedVsVariableCard({super.key, required this.data, this.caption});
 
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: 'Fixas vs Variáveis',
+      title: 'Fixas e variáveis',
+      caption: caption,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ProgressRow(
+          ExcludeSemantics(
+            child: LemeSegmentBar(
+              segments: [
+                LemeBarSegment(data.fixedTotal, AppColors.lataoClaro),
+                LemeBarSegment(data.variableTotal, AppColors.azul),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _LegendRow(
+            color: AppColors.lataoClaro,
             label: 'Fixas',
             value: data.fixedTotal,
             percentage: data.fixedPercentage,
-            color: AppColors.lataoClaro,
           ),
           const SizedBox(height: 8),
-          _ProgressRow(
+          _LegendRow(
+            color: AppColors.azul,
             label: 'Variáveis',
             value: data.variableTotal,
             percentage: data.variablePercentage,
-            color: AppColors.warning,
           ),
         ],
       ),
@@ -34,54 +48,44 @@ class FixedVsVariableCard extends StatelessWidget {
   }
 }
 
-class _ProgressRow extends StatelessWidget {
+class _LegendRow extends StatelessWidget {
+  final Color color;
   final String label;
   final double value;
   final double percentage;
-  final Color color;
 
-  const _ProgressRow({
+  const _LegendRow({
+    required this.color,
     required this.label,
     required this.value,
     required this.percentage,
-    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    final formatted = value.toStringAsFixed(2).replaceAll('.', ',');
-    final pct = percentage.toStringAsFixed(0);
-    return Row(
-      children: [
-        SizedBox(
-          width: 70,
-          child: Text(
-            label,
+    return MergeSemantics(
+      child: Row(
+        children: [
+          LemeLegendItem(color: color, label: label),
+          const Spacer(),
+          Text.rich(
+            TextSpan(
+              text: formatMoney(value),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              children: [
+                TextSpan(
+                  text: '  ${percentage.toStringAsFixed(0)}%',
+                  style: const TextStyle(
+                    color: AppColors.cinza,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
             style: const TextStyle(color: AppColors.marfim, fontSize: 13),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: percentage / 100,
-              minHeight: 10,
-              backgroundColor: AppColors.linha,
-              valueColor: AlwaysStoppedAnimation(color),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 90,
-          child: Text(
-            'R\$ $formatted ($pct%)',
-            textAlign: TextAlign.right,
-            style: const TextStyle(color: AppColors.cinza, fontSize: 11),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
