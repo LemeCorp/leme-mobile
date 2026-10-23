@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../../core/constants/expense_options.dart';
+import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
+import '../../../expenses/presentation/widgets/expense_form_sheet.dart';
 import '../../domain/entities/fixed_expense.dart';
 import '../controllers/fixed_expenses_controller.dart';
-import '../widgets/add_fixed_expense_sheet.dart';
 
+/// Aba "Fixas": total mensal comprometido e vencimentos do ciclo.
 class FixedExpensesPage extends StatefulWidget {
-  const FixedExpensesPage({super.key});
+  /// Renda mensal, para mostrar quanto as fixas comprometem.
+  final double? monthlyIncome;
+
+  /// Chamado depois de cadastrar uma fixa (a Home recarrega o resumo).
+  final VoidCallback? onChanged;
+
+  const FixedExpensesPage({super.key, this.monthlyIncome, this.onChanged});
 
   @override
   State<FixedExpensesPage> createState() => _FixedExpensesPageState();
@@ -36,220 +47,298 @@ class _FixedExpensesPageState extends State<FixedExpensesPage> {
     setState(() {});
   }
 
-  void _onAdd() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const AddFixedExpenseSheet(),
-    ).then((result) {
-      if (result == true) {
-        _controller.loadFixedExpenses();
-      }
-    });
+  Future<void> _onAdd() async {
+    final saved = await showLemeSheet<bool>(
+      context,
+      builder: (_) => const ExpenseFormSheet(initialFixed: true),
+    );
+    if (saved == true) widget.onChanged?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 46, 24, 8),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Despesas Fixas',
-                  style: TextStyle(
-                    color: AppColors.marfim,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: LemePageHeader(
+                title: 'Despesas fixas',
+                actions: [
+                  LemeOutlineIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: 'Adicionar despesa fixa',
+                    onPressed: _onAdd,
                   ),
-                ),
+                ],
               ),
-              Text(
-                '${_controller.fixedExpenses.length} itens',
-                style: TextStyle(
-                  color: AppColors.cinza.withValues(alpha: 0.5),
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: _onAdd,
-                icon: const Icon(
-                  Icons.add_rounded,
-                  color: AppColors.lataoClaro,
-                  size: 22,
-                ),
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.all(4),
-              ),
-            ],
-          ),
+            ),
+            Expanded(child: _buildBody()),
+          ],
         ),
-        Expanded(child: _buildBody()),
-      ],
+      ),
     );
   }
 
   Widget _buildBody() {
-    if (_controller.status == FixedExpensesStatus.loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.lataoClaro),
+    final items = _controller.fixedExpenses;
+
+    if (_controller.status == FixedExpensesStatus.loading && items.isEmpty) {
+      return const ShimmerLoading(
+        child: SkeletonCardList(headerHeight: 134, itemHeight: 320, count: 1),
       );
     }
 
-    if (_controller.status == FixedExpensesStatus.error) {
+    if (_controller.status == FixedExpensesStatus.error && items.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
-            const SizedBox(height: 16),
-            Text(
-              _controller.errorMessage ?? 'Erro ao carregar dados',
-              style: const TextStyle(color: AppColors.cinza),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _controller.loadFixedExpenses(),
-              child: const Text('Tentar novamente'),
-            ),
-          ],
+        child: LemeErrorState(
+          message: _controller.errorMessage ?? 'Erro ao carregar despesas fixas',
+          onRetry: _controller.loadFixedExpenses,
         ),
       );
     }
 
-    if (_controller.fixedExpenses.isEmpty) {
+    if (items.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.receipt_long_rounded,
-              size: 64,
-              color: AppColors.lataoClaro.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Nenhuma despesa fixa cadastrada',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.7),
-                fontSize: 14,
+        child: SingleChildScrollView(
+          child: LemeEmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: 'Nenhuma conta fixa ainda',
+            message:
+                'Aluguel, internet, academia… Cadastre o que se repete todo mês e o Leme já desconta do seu orçamento.',
+            actionLabel: 'Adicionar despesa fixa',
+            onAction: _onAdd,
+          ),
+        ),
+      );
+    }
+
+    final active = items.where((e) => e.active).toList();
+    final total = active.fold<double>(0, (sum, e) => sum + e.value);
+    final today = DateTime.now();
+    final ordered = [...items]..sort((a, b) => _order(a, today).compareTo(_order(b, today)));
+
+    return RefreshIndicator(
+      onRefresh: _controller.loadFixedExpenses,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          _TotalCard(
+            total: total,
+            count: active.length,
+            monthlyIncome: widget.monthlyIncome,
+          ),
+          const SizedBox(height: 24),
+          const LemeSectionHeader(title: 'Vencimentos do ciclo'),
+          const SizedBox(height: 10),
+          LemeGroup(
+            children: [
+              for (final expense in ordered)
+                _FixedExpenseTile(expense: expense, today: today),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Próximos vencimentos primeiro; os que já passaram no fim; inativas por último.
+  static int _order(FixedExpense e, DateTime today) {
+    if (!e.active) return 1000 + e.dueDay;
+    final day = _effectiveDay(e.dueDay, today);
+    return day >= today.day ? day : 100 + day;
+  }
+}
+
+/// Dia de vencimento ajustado ao último dia do mês (ex.: 31 em fevereiro).
+int _effectiveDay(int dueDay, DateTime today) {
+  final lastDay = DateTime(today.year, today.month + 1, 0).day;
+  return dueDay.clamp(1, lastDay);
+}
+
+class _TotalCard extends StatelessWidget {
+  final double total;
+  final int count;
+  final double? monthlyIncome;
+
+  const _TotalCard({
+    required this.total,
+    required this.count,
+    required this.monthlyIncome,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final income = monthlyIncome ?? 0;
+    final share = income > 0 ? total / income : null;
+
+    return LemeCard(
+      radius: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Total por mês',
+                        style: TextStyle(color: AppColors.textoSuave, fontSize: 14),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(formatMoney(total), style: AppTextStyles.amount),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  count == 1 ? '1 conta' : '$count contas',
+                  style: const TextStyle(color: AppColors.cinza, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          if (share != null) ...[
+            const SizedBox(height: 14),
+            LemeProgressBar(value: share),
+            const SizedBox(height: 14),
+            Text(
+              'Comprometem ${formatPercent(share * 100)} da sua renda de ${formatMoney(income)}',
+              style: const TextStyle(color: AppColors.cinza, fontSize: 13),
             ),
           ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      itemCount: _controller.fixedExpenses.length,
-      itemBuilder: (context, index) {
-        final expense = _controller.fixedExpenses[index];
-        return _FixedExpenseTile(expense: expense);
-      },
+        ],
+      ),
     );
   }
 }
 
 class _FixedExpenseTile extends StatelessWidget {
   final FixedExpense expense;
+  final DateTime today;
 
-  const _FixedExpenseTile({required this.expense});
-
-  static const _categoryLabels = {
-    'FOOD': 'Alimentação',
-    'TRANSPORT': 'Transporte',
-    'HOUSING': 'Moradia',
-    'HEALTH': 'Saúde',
-    'EDUCATION': 'Educação',
-    'LEISURE': 'Lazer',
-    'CLOTHING': 'Vestuário',
-    'SERVICES': 'Serviços',
-    'TAXES': 'Impostos',
-    'INVESTMENTS': 'Investimentos',
-    'OTHERS': 'Outros',
-  };
-
-  static const _categoryIcons = {
-    'FOOD': Icons.restaurant_rounded,
-    'TRANSPORT': Icons.directions_car_rounded,
-    'HOUSING': Icons.home_rounded,
-    'HEALTH': Icons.favorite_rounded,
-    'EDUCATION': Icons.menu_book_rounded,
-    'LEISURE': Icons.movie_rounded,
-    'CLOTHING': Icons.checkroom_rounded,
-    'SERVICES': Icons.build_rounded,
-    'TAXES': Icons.receipt_rounded,
-    'INVESTMENTS': Icons.trending_up_rounded,
-    'OTHERS': Icons.more_horiz_rounded,
-  };
+  const _FixedExpenseTile({required this.expense, required this.today});
 
   @override
   Widget build(BuildContext context) {
-    final valueFormatted = 'R\$ ${expense.value.toStringAsFixed(2).replaceAll('.', ',')}';
+    final category = categoryOption(expense.category);
+    final payment = paymentOption(expense.paymentMethod);
+    final day = _effectiveDay(expense.dueDay, today);
+    final daysLeft = day - today.day;
+    final passed = expense.active && daysLeft < 0;
+    final soon = expense.active && daysLeft >= 0 && daysLeft <= 3;
+    final dayLabel = expense.dueDay.toString().padLeft(2, '0');
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.superficie,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.latao.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              _categoryIcons[expense.category] ?? Icons.receipt_rounded,
-              color: AppColors.lataoClaro,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  expense.description,
-                  style: const TextStyle(
-                    color: AppColors.marfim,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    final String subtitle;
+    if (!expense.active) {
+      subtitle = 'Inativa · ${category.label}';
+    } else if (passed) {
+      subtitle = 'Venceu dia $dayLabel · ${category.label}';
+    } else if (daysLeft == 0) {
+      subtitle = 'Vence hoje';
+    } else if (soon) {
+      subtitle = daysLeft == 1 ? 'Vence amanhã' : 'Vence em $daysLeft dias';
+    } else {
+      subtitle = '${category.label} · ${payment.label}';
+    }
+
+    final muted = passed || !expense.active;
+
+    return Semantics(
+      label: '${expense.description}, ${formatMoney(expense.value)}, '
+          'vencimento dia $dayLabel. $subtitle',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            if (passed)
+              LemeIconBox(
+                icon: Icons.check_rounded,
+                size: 44,
+                color: AppColors.success,
+                background: AppColors.success.withValues(alpha: 0.12),
+              )
+            else
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.elevado,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${_categoryLabels[expense.category] ?? expense.category} • Dia ${expense.dueDay}',
-                  style: TextStyle(
-                    color: AppColors.cinza.withValues(alpha: 0.7),
-                    fontSize: 12,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'DIA',
+                      style: TextStyle(
+                        color: AppColors.cinza,
+                        fontSize: 10,
+                        height: 1,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      dayLabel,
+                      style: TextStyle(
+                        color: soon ? AppColors.lataoClaro : AppColors.marfim,
+                        fontSize: 17,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    expense.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.rowTitle.copyWith(
+                      color: muted ? AppColors.textoSuave : AppColors.marfim,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      color: soon ? AppColors.lataoClaro : AppColors.cinza,
+                      fontWeight: soon ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Text(
-            valueFormatted,
-            style: const TextStyle(
-              color: AppColors.lataoClaro,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+            const SizedBox(width: 12),
+            Text(
+              formatMoney(expense.value),
+              style: AppTextStyles.rowValue.copyWith(
+                color: muted ? AppColors.cinza : AppColors.marfim,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

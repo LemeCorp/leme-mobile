@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
+import '../../../../routes/app_routes.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -11,270 +13,183 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  final _storage = const FlutterSecureStorage();
   bool _notificationsEnabled = true;
+  String _name = '';
+  String _lastName = '';
+  String _email = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    final name = await _storage.read(key: 'user_name') ?? '';
+    final lastName = await _storage.read(key: 'user_lastName') ?? '';
+    final email = await _storage.read(key: 'user_email') ?? '';
+    if (!mounted) return;
+    setState(() {
+      _name = name;
+      _lastName = lastName;
+      _email = email;
+    });
+  }
+
+  String get _displayName {
+    final full = '$_name $_lastName'.trim();
+    return full.isEmpty ? 'Seu perfil' : full;
+  }
+
+  Future<void> _open(String route) async {
+    await Navigator.pushNamed(context, route);
+    if (route == AppRoutes.profile) _loadUser();
+  }
+
+  Future<void> _confirmLogout() async {
+    final confirmed = await showLemeConfirmDialog(
+      context,
+      title: 'Sair da conta?',
+      message: 'Você precisará entrar de novo para ver suas finanças.',
+      confirmLabel: 'Sair',
+      destructive: true,
+    );
+    if (!confirmed) return;
+    await _storage.deleteAll();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Configurações'),
-      ),
-      body: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          children: [
-            _buildSection(
-              title: 'Conta',
-              children: [
-                _SettingsTile(
-                  icon: Icons.person_outline_rounded,
-                  label: 'Perfil',
-                  subtitle: 'Editar nome e e-mail',
-                  onTap: () => Navigator.pushNamed(context, '/profile'),
-                ),
-                _SettingsTile(
-                  icon: Icons.workspace_premium_rounded,
-                  label: 'Plano de Assinatura',
-                  subtitle: 'Gerenciar plano atual e benefícios',
-                  onTap: () => Navigator.pushNamed(context, '/plans'),
-                ),
-                _SettingsTile(
-                  icon: Icons.lock_outline_rounded,
-                  label: 'Alterar senha',
-                  subtitle: 'Atualizar sua senha de acesso',
-                  onTap: () => Navigator.pushNamed(context, '/change-password'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              title: 'Financeiro',
-              children: [
-                _SettingsTile(
-                  icon: Icons.account_balance_wallet_rounded,
-                  label: 'Configuração financeira',
-                  subtitle: 'Renda, limites e metas',
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/finance-config'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              title: 'Preferências',
-              children: [
-                _SettingsSwitch(
-                  icon: Icons.notifications_outlined,
-                  label: 'Notificações',
-                  subtitle: 'Alertas de vencimento e resumos',
-                  value: _notificationsEnabled,
-                  onChanged: (value) {
-                    setState(() => _notificationsEnabled = value);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              title: 'Conta',
-              children: [
-                _SettingsTile(
-                  icon: Icons.info_outline_rounded,
-                  label: 'Sobre',
-                  subtitle: 'Versão 1.0.0',
-                  onTap: () {},
-                ),
-                _SettingsTile(
-                  icon: Icons.logout_rounded,
-                  label: 'Sair da conta',
-                  textColor: AppColors.error,
-                  iconColor: AppColors.error,
-                  onTap: () => _confirmLogout(context),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSection({
-    required String title,
-    required List<Widget> children,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: AppColors.cinza.withValues(alpha: 0.7),
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Material(
-          color: AppColors.superficie,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
+      appBar: AppBar(title: const Text('Configurações')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
             children: [
-              for (int i = 0; i < children.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    color: AppColors.linha.withValues(alpha: 0.3),
+              LemeCard(
+                padding: const EdgeInsets.all(16),
+                onTap: () => _open(AppRoutes.profile),
+                child: Row(
+                  children: [
+                    LemeAvatar(name: _name, size: 52),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.cardTitle,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _email.isEmpty ? 'Editar perfil' : '$_email · Editar perfil',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: AppColors.cinza, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const LemeChevron(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              const LemeGroupLabel('Finanças'),
+              LemeGroup(
+                children: [
+                  LemeListTile(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'Renda e metas',
+                    subtitle: 'Salário, ciclo, limite e economia',
+                    onTap: () => _open(AppRoutes.financeConfig),
                   ),
-                children[i],
-              ],
+                  LemeListTile(
+                    icon: Icons.trending_up_rounded,
+                    title: 'Patrimônio',
+                    subtitle: 'Investimentos e reservas',
+                    onTap: () => _open(AppRoutes.patrimony),
+                  ),
+                  LemeListTile(
+                    icon: Icons.account_balance_outlined,
+                    title: 'Empréstimos',
+                    subtitle: 'Parcelas e saldo devedor',
+                    onTap: () => _open(AppRoutes.loans),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              const LemeGroupLabel('Conta'),
+              LemeGroup(
+                children: [
+                  LemeListTile(
+                    icon: Icons.workspace_premium_outlined,
+                    title: 'Plano de assinatura',
+                    onTap: () => _open(AppRoutes.plans),
+                  ),
+                  LemeListTile(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Alterar senha',
+                    onTap: () => _open(AppRoutes.changePassword),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              const LemeGroupLabel('Preferências'),
+              LemeGroup(
+                children: [
+                  LemeSwitchRow(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'Notificações',
+                    subtitle: 'Vencimentos e resumo semanal',
+                    value: _notificationsEnabled,
+                    onChanged: (value) => setState(() => _notificationsEnabled = value),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                  ),
+                  const LemeListTile(
+                    icon: Icons.dark_mode_outlined,
+                    title: 'Tema',
+                    trailing: Text(
+                      'Escuro',
+                      style: TextStyle(color: AppColors.cinza, fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              LemeGroup(
+                children: [
+                  const LemeListTile(
+                    icon: Icons.info_outline_rounded,
+                    iconColor: AppColors.cinza,
+                    title: 'Sobre o Leme',
+                    trailing: Text(
+                      'Versão 1.0.0',
+                      style: TextStyle(color: AppColors.cinza, fontSize: 13),
+                    ),
+                  ),
+                  LemeListTile(
+                    icon: Icons.logout_rounded,
+                    iconColor: AppColors.error,
+                    title: 'Sair da conta',
+                    titleColor: AppColors.error,
+                    showChevron: false,
+                    onTap: _confirmLogout,
+                  ),
+                ],
+              ),
             ],
           ),
         ),
-      ],
-    );
-  }
-
-  void _confirmLogout(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.superficie,
-        title: const Text(
-          'Sair da conta',
-          style: TextStyle(color: AppColors.marfim),
-        ),
-        content: const Text(
-          'Tem certeza que deseja sair?',
-          style: TextStyle(color: AppColors.cinza),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.cinza),
-            ),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              const storage = FlutterSecureStorage();
-              await storage.deleteAll();
-              if (context.mounted) {
-                Navigator.pushReplacementNamed(context, '/login');
-              }
-            },
-            child: const Text(
-              'Sair',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
       ),
-    );
-  }
-}
-
-class _SettingsTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String? subtitle;
-  final VoidCallback? onTap;
-  final Color? textColor;
-  final Color? iconColor;
-
-  const _SettingsTile({
-    required this.icon,
-    required this.label,
-    this.subtitle,
-    this.onTap,
-    this.textColor,
-    this.iconColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(
-        icon,
-        color: iconColor ?? AppColors.lataoClaro,
-        size: 22,
-      ),
-      title: Text(
-        label,
-        style: TextStyle(
-          color: textColor ?? AppColors.marfim,
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle!,
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.6),
-                fontSize: 12,
-              ),
-            )
-          : null,
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.cinza.withValues(alpha: 0.5),
-        size: 20,
-      ),
-      onTap: onTap,
-    );
-  }
-}
-
-class _SettingsSwitch extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String? subtitle;
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  const _SettingsSwitch({
-    required this.icon,
-    required this.label,
-    this.subtitle,
-    required this.value,
-    this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile(
-      secondary: Icon(
-        icon,
-        color: AppColors.lataoClaro,
-        size: 22,
-      ),
-      title: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.marfim,
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle!,
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.6),
-                fontSize: 12,
-              ),
-            )
-          : null,
-      value: value,
-      onChanged: onChanged,
-      activeThumbColor: AppColors.lataoClaro,
     );
   }
 }

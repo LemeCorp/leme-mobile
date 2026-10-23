@@ -51,7 +51,7 @@ class FinanceApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Finance App',
+      title: 'Leme',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       initialRoute: hasUpdate ? AppRoutes.updateAvailable : AppRoutes.splash,
