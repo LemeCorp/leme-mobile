@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/leme_logo.dart';
 import '../../../../routes/app_routes.dart';
 import '../controllers/auth_controller.dart';
@@ -43,11 +44,10 @@ class _LoginPageState extends State<LoginPage> {
     if (_authController.status == AuthStatus.success) {
       Navigator.pushReplacementNamed(context, AppRoutes.home);
     } else if (_authController.status == AuthStatus.error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_authController.errorMessage ?? 'Erro ao fazer login'),
-          backgroundColor: AppColors.error,
-        ),
+      showLemeSnackBar(
+        context,
+        _authController.errorMessage ?? 'Erro ao fazer login',
+        error: true,
       );
     }
   }

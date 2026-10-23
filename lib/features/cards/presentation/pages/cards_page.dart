@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/color_utils.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../domain/entities/card.dart';
 import '../controllers/cards_controller.dart';
-import '../widgets/add_card_sheet.dart';
-import '../widgets/edit_card_sheet.dart';
+import '../widgets/card_form_sheet.dart';
+import '../widgets/card_options.dart';
 
+/// Aba "Cartões": limite disponível e cartões de crédito cadastrados.
 class CardsPage extends StatefulWidget {
   const CardsPage({super.key});
 
@@ -36,399 +40,274 @@ class _CardsPageState extends State<CardsPage> {
     setState(() {});
   }
 
-  void _onAddCard() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const AddCardSheet(),
-    ).then((result) {
-      if (result == true) {
-        _controller.loadCards();
-      }
-    });
-  }
-
-  void _onEditCard(CreditCard card) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => EditCardSheet(card: card),
-    ).then((result) {
-      if (result == true) {
-        _controller.loadCards();
-      }
-    });
+  Future<void> _openForm([CreditCard? card]) async {
+    await showLemeSheet<bool>(
+      context,
+      builder: (_) => CardFormSheet(card: card),
+    );
   }
 
   Future<void> _onDeleteCard(CreditCard card) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.superficie,
-        title: const Text(
-          'Excluir cartão',
-          style: TextStyle(color: AppColors.marfim),
-        ),
-        content: Text(
-          'Deseja excluir o cartão "${card.nome}"?',
-          style: const TextStyle(color: AppColors.cinza),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.cinza),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Excluir',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showLemeConfirmDialog(
+      context,
+      title: 'Excluir cartão?',
+      message: '"${card.nome}" será removido. As despesas já lançadas continuam no histórico.',
+      confirmLabel: 'Excluir',
+      destructive: true,
     );
-
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (!confirmed || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     final success = await _controller.deleteCard(id: card.id);
-    if (!mounted) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          success ? 'Cartão excluído com sucesso!' : 'Erro ao excluir cartão',
-        ),
-        backgroundColor: success ? AppColors.success : AppColors.error,
-      ),
+    showLemeSnackBarOn(
+      messenger,
+      success ? 'Cartão excluído' : 'Erro ao excluir cartão',
+      error: !success,
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 50, 24, 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Meus Cartões',
-                style: TextStyle(
-                  color: AppColors.marfim,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              GestureDetector(
-                onTap: _onAddCard,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.lataoClaro,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.add, color: AppColors.background, size: 18),
-                      SizedBox(width: 4),
-                      Text(
-                        'Adicionar',
-                        style: TextStyle(
-                          color: AppColors.background,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+  void _showActions(CreditCard card) {
+    showLemeActions(
+      context,
+      title: card.nome,
+      subtitle: '${issuerLabel(card.emissora)} · final ${card.finalNumero}',
+      actions: [
+        LemeSheetAction(
+          icon: Icons.edit_outlined,
+          label: 'Editar cartão',
+          onTap: () => _openForm(card),
         ),
-        Expanded(
-          child: _buildBody(),
+        LemeSheetAction(
+          icon: Icons.delete_outline_rounded,
+          label: 'Excluir cartão',
+          destructive: true,
+          onTap: () => _onDeleteCard(card),
         ),
       ],
     );
   }
 
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: LemePageHeader(
+                title: 'Cartões',
+                actions: [
+                  LemeOutlineIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: 'Adicionar cartão',
+                    onPressed: () => _openForm(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _buildBody()),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildBody() {
-    if (_controller.status == CardsStatus.loading) {
-      return const ShimmerLoading(child: SkeletonCardsPage());
+    final cards = _controller.cards;
+
+    if (_controller.status == CardsStatus.loading && cards.isEmpty) {
+      return const ShimmerLoading(
+        child: SkeletonCardList(headerHeight: 110, itemHeight: 132, count: 2),
+      );
     }
 
-    if (_controller.status == CardsStatus.error) {
+    if (_controller.status == CardsStatus.error && cards.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
-            const SizedBox(height: 16),
-            Text(
-              _controller.errorMessage ?? 'Erro ao carregar cartões',
-              style: const TextStyle(color: AppColors.cinza),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _controller.loadCards(),
-              child: const Text('Tentar novamente'),
-            ),
-          ],
+        child: LemeErrorState(
+          message: _controller.errorMessage ?? 'Erro ao carregar cartões',
+          onRetry: _controller.loadCards,
         ),
       );
     }
 
-    if (_controller.cards.isEmpty) {
+    if (cards.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.credit_card_rounded,
-              size: 64,
-              color: AppColors.lataoClaro.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Nenhum cartão cadastrado',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.7),
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Toque em "Adicionar" para cadastrar',
-              style: TextStyle(
-                color: AppColors.cinza.withValues(alpha: 0.5),
-                fontSize: 13,
-              ),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: LemeEmptyState(
+            icon: Icons.credit_card_outlined,
+            title: 'Nenhum cartão por aqui',
+            message:
+                'Cadastre seus cartões de crédito para acompanhar limite, fechamento e vencimento das faturas.',
+            actionLabel: 'Adicionar cartão',
+            onAction: () => _openForm(),
+          ),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      itemCount: _controller.cards.length,
-      itemBuilder: (context, index) {
-        return _CardWidget(
-          card: _controller.cards[index],
-          onEdit: _onEditCard,
-          onDelete: _onDeleteCard,
-        );
-      },
+    final active = cards.where((c) => c.ativo).toList();
+    final totalLimit = active.fold<double>(0, (sum, c) => sum + c.limiteDisponivel);
+
+    return RefreshIndicator(
+      onRefresh: _controller.loadCards,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          LemeCard(
+            radius: 24,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Limite disponível',
+                          style: TextStyle(color: AppColors.textoSuave, fontSize: 14),
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            formatMoney(totalLimit),
+                            style: AppTextStyles.amount,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    active.length == 1 ? '1 cartão ativo' : '${active.length} cartões ativos',
+                    style: const TextStyle(color: AppColors.cinza, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const LemeSectionHeader(title: 'Meus cartões'),
+          const SizedBox(height: 10),
+          for (final card in cards) ...[
+            _CardTile(card: card, onOptions: () => _showActions(card)),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _CardWidget extends StatelessWidget {
+class _CardTile extends StatelessWidget {
   final CreditCard card;
-  final ValueChanged<CreditCard> onEdit;
-  final ValueChanged<CreditCard> onDelete;
+  final VoidCallback onOptions;
 
-  const _CardWidget({
-    required this.card,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  Color _hexToColor(String hex) {
-    hex = hex.replaceFirst('#', '');
-    return Color(int.parse('FF$hex', radix: 16));
-  }
-
-  IconData _getIconData(String name) {
-    switch (name) {
-      case 'payments': return Icons.payments_rounded;
-      case 'account_balance_wallet': return Icons.account_balance_wallet_rounded;
-      case 'savings': return Icons.savings_rounded;
-      case 'local_atm': return Icons.local_atm_rounded;
-      case 'card_giftcard': return Icons.card_giftcard_rounded;
-      default: return Icons.credit_card_rounded;
-    }
-  }
-
-  String _formatEmissora(String emissora) {
-    return emissora.split('_').map((w) => w[0] + w.substring(1).toLowerCase()).join(' ');
-  }
+  const _CardTile({required this.card, required this.onOptions});
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = _hexToColor(card.cor);
+    final color = colorFromHex(card.cor);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            cardColor,
-            cardColor.withValues(alpha: 0.7),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: cardColor.withValues(alpha: 0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return LemeCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 6, 16),
+      onTap: onOptions,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(_getIconData(card.icone), color: AppColors.marfim, size: 24),
-                  const SizedBox(width: 8),
-                  Text(
-                    card.nome,
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+              ExcludeSemantics(
+                child: Container(
+                  width: 44,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                ],
-              ),
-              PopupMenuButton<String>(
-                color: AppColors.superficie,
-                icon: Icon(
-                  Icons.more_vert,
-                  color: AppColors.marfim.withValues(alpha: 0.7),
-                  size: 20,
+                  alignment: Alignment.bottomRight,
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    cardIcon(card.icone),
+                    size: 14,
+                    color: AppColors.marfim.withValues(alpha: 0.9),
+                  ),
                 ),
-                onSelected: (value) {
-                  if (value == 'edit') onEdit(card);
-                  if (value == 'delete') onDelete(card);
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Icon(Icons.edit_rounded, size: 18, color: AppColors.marfim),
-                        SizedBox(width: 8),
-                        Text('Editar', style: TextStyle(color: AppColors.marfim)),
+                        Flexible(
+                          child: Text(
+                            card.nome,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.rowTitle,
+                          ),
+                        ),
+                        if (!card.ativo) ...[
+                          const SizedBox(width: 8),
+                          const LemePill(label: 'Inativo', tone: LemeTone.neutral),
+                        ],
                       ],
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_rounded, size: 18, color: AppColors.error),
-                        SizedBox(width: 8),
-                        Text('Excluir', style: TextStyle(color: AppColors.error)),
-                      ],
+                    const SizedBox(height: 2),
+                    Text(
+                      '${issuerLabel(card.emissora)} · ${brandLabel(card.bandeira)} · •••• ${card.finalNumero}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption,
                     ),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Opções do cartão',
+                onPressed: onOptions,
+                icon: const Icon(Icons.more_vert_rounded, color: AppColors.cinza, size: 20),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          Text(
-            '•••• •••• •••• ${card.finalNumero}',
-            style: const TextStyle(
-              color: AppColors.marfim,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 2,
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: LemeStat(
+                    label: 'Limite disponível',
+                    value: formatMoney(card.limiteDisponivel),
+                    valueSize: 14,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: LemeStat(
+                    label: 'Fechamento',
+                    value: 'Dia ${card.diaFechamento}',
+                    valueSize: 14,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: LemeStat(
+                    label: 'Vencimento',
+                    value: 'Dia ${card.diaVencimento}',
+                    valueSize: 14,
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Titular',
-                    style: TextStyle(
-                      color: AppColors.marfim.withValues(alpha: 0.7),
-                      fontSize: 10,
-                    ),
-                  ),
-                  Text(
-                    card.nomeTitular,
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Limite disponível',
-                    style: TextStyle(
-                      color: AppColors.marfim.withValues(alpha: 0.7),
-                      fontSize: 10,
-                    ),
-                  ),
-                  Text(
-                    'R\$ ${card.limiteDisponivel.toStringAsFixed(2).replaceAll('.', ',')}',
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Vence dia ${card.diaVencimento}',
-                style: TextStyle(
-                  color: AppColors.marfim.withValues(alpha: 0.7),
-                  fontSize: 10,
-                ),
-              ),
-              Text(
-                'Fecha dia ${card.diaFechamento}',
-                style: TextStyle(
-                  color: AppColors.marfim.withValues(alpha: 0.7),
-                  fontSize: 10,
-                ),
-              ),
-              Text(
-                _formatEmissora(card.emissora),
-                style: TextStyle(
-                  color: AppColors.marfim.withValues(alpha: 0.7),
-                  fontSize: 10,
-                ),
-              ),
-            ],
           ),
         ],
       ),

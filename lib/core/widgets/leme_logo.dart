@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -41,58 +43,87 @@ class LemeLogo extends StatelessWidget {
   }
 }
 
-/// Símbolo Leme: o mostrador (grafite) com o ponteiro de latão.
+/// Símbolo Leme: o timão de seis raios com o pegador de latão apontando o rumo.
 class LemeMark extends StatelessWidget {
   final double size;
+  final Color tileColor;
+  final Color inkColor;
 
-  const LemeMark({super.key, this.size = 36});
+  const LemeMark({
+    super.key,
+    this.size = 36,
+    this.tileColor = AppColors.marfim,
+    this.inkColor = AppColors.background,
+  });
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size.square(size),
-      painter: const _LemeMarkPainter(),
+      painter: _LemeMarkPainter(tileColor: tileColor, inkColor: inkColor),
     );
   }
 }
 
 class _LemeMarkPainter extends CustomPainter {
-  const _LemeMarkPainter();
+  final Color tileColor;
+  final Color inkColor;
+
+  const _LemeMarkPainter({required this.tileColor, required this.inkColor});
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Desenhado na grade 64×64 do símbolo original.
-    canvas.scale(size.width / 64, size.height / 64);
+    // Desenhado na grade 1024×1024 do ícone original.
+    canvas.scale(size.width / 1024, size.height / 1024);
+    const center = Offset(512, 512);
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(0, 0, 64, 64),
-        const Radius.circular(16),
+        const Rect.fromLTWH(0, 0, 1024, 1024),
+        const Radius.circular(256),
       ),
-      Paint()..color = AppColors.marfim,
+      Paint()..color = tileColor,
     );
-    canvas.drawCircle(
-      const Offset(32, 35),
-      13.5,
-      Paint()
-        ..color = AppColors.background
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5,
-    );
-    canvas.drawCircle(
-      const Offset(32, 35),
-      4,
-      Paint()..color = AppColors.background,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(29, 11, 6, 13),
-        const Radius.circular(3),
-      ),
-      Paint()..color = AppColors.latao,
-    );
+
+    final ink = Paint()..color = inkColor;
+    final ring = Paint()
+      ..color = inkColor
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawCircle(center, 170, ring..strokeWidth = 56);
+
+    for (var i = 0; i < 6; i++) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(i * math.pi / 3);
+      canvas.translate(-center.dx, -center.dy);
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(495, 241, 34, 219),
+          const Radius.circular(17),
+        ),
+        ink,
+      );
+      canvas.drawRRect(
+        i == 0
+            ? RRect.fromRectAndRadius(
+                const Rect.fromLTWH(483, 192, 58, 104),
+                const Radius.circular(29),
+              )
+            : RRect.fromRectAndRadius(
+                const Rect.fromLTWH(483, 212, 58, 78),
+                const Radius.circular(29),
+              ),
+        i == 0 ? (Paint()..color = AppColors.latao) : ink,
+      );
+      canvas.restore();
+    }
+
+    canvas.drawCircle(center, 49.5, ring..strokeWidth = 41);
   }
 
   @override
-  bool shouldRepaint(covariant _LemeMarkPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LemeMarkPainter oldDelegate) =>
+      oldDelegate.tileColor != tileColor || oldDelegate.inkColor != inkColor;
 }

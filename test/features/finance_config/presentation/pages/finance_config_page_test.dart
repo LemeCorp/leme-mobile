@@ -114,7 +114,7 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        expect(find.text('R\$ '), findsWidgets);
+        expect(find.text('R\$'), findsWidgets);
       },
     );
 

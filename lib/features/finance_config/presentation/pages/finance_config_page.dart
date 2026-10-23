@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../../../core/formatters/currency_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../../../shared/widgets/index.dart';
 import '../../presentation/controllers/finance_config_controller.dart';
 import '../widgets/monthly_income_bottom_sheet.dart';
@@ -205,11 +206,8 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
     final originalValue = CurrencyInputFormatter.parse(
       _monthlyIncomeController.text,
     );
-    final result = await showModalBottomSheet<double>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
+    final result = await showLemeSheet<double>(
+      context,
       builder: (context) => MonthlyIncomeBottomSheet(
         initialValue: originalValue,
         onChanged: (newValue) {
@@ -232,46 +230,20 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Configuração Financeira')),
+      appBar: AppBar(title: const Text('Renda e metas')),
       body: _buildBody(),
     );
   }
 
   Widget _buildBody() {
     if (!_initialLoaded && _controller.status == FinanceConfigStatus.loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.lataoClaro),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     if (_controller.status == FinanceConfigStatus.error && !_initialLoaded) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: 48,
-                color: AppColors.error.withValues(alpha: 0.7),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _controller.errorMessage ?? 'Erro desconhecido',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.cinza,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () => _controller.loadConfig(),
-                child: const Text('Tentar novamente'),
-              ),
-            ],
-          ),
+        child: LemeErrorState(
+          message: _controller.errorMessage ?? 'Erro desconhecido',
+          onRetry: _controller.loadConfig,
         ),
       );
     }
@@ -279,240 +251,140 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
   }
 
   Widget _buildContent() {
+    final isPostpaid = _currentPage == 0;
     return SafeArea(
-      child: Column(
-        children: [
-          const SizedBox(height: 8),
-          _buildMonthlyIncomeField(),
-          const SizedBox(height: 16),
-          _buildModeSelectorTabs(),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.swipe_rounded,
-                  size: 14,
-                  color: AppColors.cinza.withValues(alpha: 0.6),
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  children: [
+                    _buildMonthlyIncomeField(),
+                    const SizedBox(height: 24),
+                    LemeLabeledField(
+                      label: 'Como você controla o mês',
+                      child: LemeSegmented<int>(
+                        background: AppColors.superficie,
+                        selected: _currentPage,
+                        onChanged: _selectPage,
+                        segments: const [
+                          LemeSegment(0, 'Pós-pago'),
+                          LemeSegment(1, 'Pré-pago'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isPostpaid
+                          ? 'Para quem usa cartão: as despesas se acumulam no ciclo e o Leme acompanha o fechamento das contas.'
+                          : 'Para quem paga no débito, Pix ou dinheiro: o Leme controla os gastos a partir do saldo em caixa.',
+                      style: AppTextStyles.caption.copyWith(fontSize: 13, height: 1.45),
+                    ),
+                    const SizedBox(height: 18),
+                    if (isPostpaid) _buildPostpaidCard() else _buildPrepaidCard(),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  'Deslize para o lado para alternar o modo',
-                  style: TextStyle(
-                    color: AppColors.cinza.withValues(alpha: 0.6),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              _buildBottomAction(),
+            ],
           ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: IndexedStack(
-              index: _currentPage,
-              children: [_buildPostpaidCard(), _buildPrepaidCard()],
-            ),
-          ),
-          _buildBottomAction(),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildMonthlyIncomeField() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      child: GestureDetector(
-        onTap: _openMonthlyIncomeBottomSheet,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _monthlyIncomeController,
+      builder: (context, value, _) {
+        final income = value.text.isEmpty ? '0,00' : value.text;
+        return Semantics(
+          button: true,
+          label: 'Renda mensal, R\$ $income. Toque para alterar',
+          excludeSemantics: true,
+          child: LemeCard(
+            radius: 24,
+            onTap: _openMonthlyIncomeBottomSheet,
+            child: Row(
               children: [
-                Text(
-                  'Renda mensal',
-                  style: TextStyle(
-                    color: AppColors.cinza.withValues(alpha: 0.8),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.edit_rounded,
-                  size: 13,
-                  color: AppColors.lataoClaro.withValues(alpha: 0.7),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _monthlyIncomeController,
-              builder: (context, value, _) {
-                final formattedIncome = value.text.isEmpty
-                    ? '0,00'
-                    : value.text;
-
-                return FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'R\$ ',
-                        style: TextStyle(
-                          color: AppColors.lataoClaro,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        'Renda mensal',
+                        style: TextStyle(color: AppColors.textoSuave, fontSize: 14),
                       ),
-                      Text(
-                        formattedIncome,
-                        style: const TextStyle(
-                          color: AppColors.marfim,
-                          fontSize: 34,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.5,
-                        ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text('R\$ $income', style: AppTextStyles.amount),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Base para o seu limite diário e o ciclo salarial',
+                        style: AppTextStyles.caption,
                       ),
                     ],
                   ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModeSelectorTabs() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.superficie.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.latao.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildTabItem(
-              title: 'Pós-pago',
-              icon: Icons.credit_card_rounded,
-              index: 0,
+                ),
+                const SizedBox(width: 12),
+                const LemeIconBox(icon: Icons.edit_outlined),
+              ],
             ),
           ),
-          Expanded(
-            child: _buildTabItem(
-              title: 'Pré-pago',
-              icon: Icons.account_balance_wallet_rounded,
-              index: 1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabItem({
-    required String title,
-    required IconData icon,
-    required int index,
-  }) {
-    final isSelected = _currentPage == index;
-    return GestureDetector(
-      onTap: () => _selectPage(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.lataoClaro : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? AppColors.background : AppColors.cinza,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                color: isSelected ? AppColors.background : AppColors.marfim,
-                fontSize: 14,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildPostpaidCard() {
     return Form(
       key: _postpaidFormKey,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.superficie,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.lataoClaro, width: 1.5),
+      child: LemeCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MoneyInputField(
+              label: 'Limite de gastos',
+              controller: _postpaidLimitController,
             ),
-            child: Column(
+            const SizedBox(height: 18),
+            MoneyInputField(
+              label: 'Meta de economia',
+              controller: _postpaidSavingsController,
+            ),
+            const SizedBox(height: 18),
+            MoneyInputField(
+              label: 'Reserva de emergência',
+              controller: _postpaidEmergencyFundController,
+            ),
+            const SizedBox(height: 18),
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildCardHeader(
-                  icon: Icons.credit_card_rounded,
-                  title: 'Modo Pós-pago',
-                  badgeText: 'Cartão / Faturas',
-                  description:
-                      'Acumule despesas no ciclo e controle o fechamento das contas.',
+                Expanded(
+                  child: DayInputField(
+                    label: 'Dia do salário',
+                    controller: _postpaidSalaryDayController,
+                  ),
                 ),
-                const SizedBox(height: 20),
-                MoneyInputField(
-                  label: 'Limite de gastos',
-                  controller: _postpaidLimitController,
-                ),
-                const SizedBox(height: 16),
-                MoneyInputField(
-                  label: 'Meta de economia',
-                  controller: _postpaidSavingsController,
-                ),
-                const SizedBox(height: 16),
-                MoneyInputField(
-                  label: 'Reserva de emergência',
-                  controller: _postpaidEmergencyFundController,
-                ),
-                const SizedBox(height: 16),
-                DayInputField(
-                  label: 'Dia do recebimento de salário',
-                  controller: _postpaidSalaryDayController,
-                ),
-                const SizedBox(height: 16),
-                DayInputField(
-                  label: 'Dia de fechamento das contas',
-                  controller: _postpaidClosingDayController,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DayInputField(
+                    label: 'Fechamento',
+                    controller: _postpaidClosingDayController,
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -520,159 +392,48 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
   Widget _buildPrepaidCard() {
     return Form(
       key: _prepaidFormKey,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.superficie,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.lataoClaro, width: 1.5),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildCardHeader(
-                  icon: Icons.account_balance_wallet_rounded,
-                  title: 'Modo Pré-pago',
-                  badgeText: 'Débito / Pix / Dinheiro',
-                  description:
-                      'Controle seus gastos com base no saldo atual disponível.',
-                ),
-                const SizedBox(height: 20),
-                MoneyInputField(
-                  label: 'Caixa',
-                  controller: _prepaidCashBalanceController,
-                ),
-                const SizedBox(height: 16),
-                MoneyInputField(
-                  label: 'Limite de gastos',
-                  controller: _prepaidLimitController,
-                ),
-                const SizedBox(height: 16),
-                MoneyInputField(
-                  label: 'Meta de economia',
-                  controller: _prepaidSavingsController,
-                ),
-                const SizedBox(height: 16),
-                MoneyInputField(
-                  label: 'Reserva de emergência',
-                  controller: _prepaidEmergencyFundController,
-                ),
-                const SizedBox(height: 16),
-                DayInputField(
-                  label: 'Dia do recebimento de salário',
-                  controller: _prepaidSalaryDayController,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCardHeader({
-    required IconData icon,
-    required String title,
-    required String badgeText,
-    required String description,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+      child: LemeCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.lataoClaro.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: AppColors.lataoClaro, size: 22),
+            MoneyInputField(
+              label: 'Saldo em caixa',
+              controller: _prepaidCashBalanceController,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.marfim,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.background.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: const TextStyle(
-                        color: AppColors.lataoClaro,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            const SizedBox(height: 18),
+            MoneyInputField(
+              label: 'Limite de gastos',
+              controller: _prepaidLimitController,
+            ),
+            const SizedBox(height: 18),
+            MoneyInputField(
+              label: 'Meta de economia',
+              controller: _prepaidSavingsController,
+            ),
+            const SizedBox(height: 18),
+            MoneyInputField(
+              label: 'Reserva de emergência',
+              controller: _prepaidEmergencyFundController,
+            ),
+            const SizedBox(height: 18),
+            DayInputField(
+              label: 'Dia do salário',
+              controller: _prepaidSalaryDayController,
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Text(
-          description,
-          style: TextStyle(
-            color: AppColors.cinza.withValues(alpha: 0.9),
-            fontSize: 12,
-            height: 1.3,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildBottomAction() {
     final isPostpaid = _currentPage == 0;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        border: Border(
-          top: BorderSide(color: AppColors.superficie.withValues(alpha: 0.5)),
-        ),
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton(
-          onPressed: _controller.status == FinanceConfigStatus.loading
-              ? null
-              : _save,
-          child: _controller.status == FinanceConfigStatus.loading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.background,
-                  ),
-                )
-              : Text(
-                  isPostpaid
-                      ? 'Salvar Configuração Pós-paga'
-                      : 'Salvar Configuração Pré-paga',
-                ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: LemePrimaryButton(
+        label: isPostpaid ? 'Salvar modo pós-pago' : 'Salvar modo pré-pago',
+        loading: _controller.status == FinanceConfigStatus.loading,
+        onPressed: _save,
       ),
     );
   }
@@ -727,19 +488,13 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Configuração salva com sucesso!'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showLemeSnackBar(context, 'Renda e metas salvas');
       Navigator.pop(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_controller.errorMessage ?? 'Erro ao salvar'),
-          backgroundColor: AppColors.error,
-        ),
+      showLemeSnackBar(
+        context,
+        _controller.errorMessage ?? 'Erro ao salvar',
+        error: true,
       );
     }
   }

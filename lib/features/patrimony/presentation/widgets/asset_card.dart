@@ -1,207 +1,129 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/leme/leme.dart';
 import '../../domain/entities/asset.dart';
 import '../../domain/entities/asset_type.dart';
 
+/// Cor de cada tipo de ativo nos gráficos e ícones.
+Color assetTypeColor(AssetType type) {
+  switch (type) {
+    case AssetType.fixedIncome:
+      return AppColors.lataoClaro;
+    case AssetType.piggyBank:
+      return AppColors.azul;
+    case AssetType.variableIncome:
+      return AppColors.textoSuave;
+  }
+}
+
+IconData assetTypeIcon(AssetType type) {
+  switch (type) {
+    case AssetType.piggyBank:
+      return Icons.savings_outlined;
+    case AssetType.fixedIncome:
+      return Icons.account_balance_outlined;
+    case AssetType.variableIncome:
+      return Icons.show_chart_rounded;
+  }
+}
+
 class AssetCard extends StatelessWidget {
   final Asset asset;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
+  final VoidCallback? onTap;
+  final VoidCallback? onOptions;
 
   const AssetCard({
     super.key,
     required this.asset,
-    this.onEdit,
-    this.onDelete,
+    this.onTap,
+    this.onOptions,
   });
-
-  IconData _typeIcon() {
-    switch (asset.type) {
-      case AssetType.piggyBank:
-        return Icons.savings_rounded;
-      case AssetType.fixedIncome:
-        return Icons.account_balance_rounded;
-      case AssetType.variableIncome:
-        return Icons.trending_up_rounded;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final isProfit = asset.profit >= 0;
+    final details = [
+      asset.type.displayName,
+      if (asset.institution != null && asset.institution!.isNotEmpty) asset.institution!,
+      if (asset.ticker != null && asset.ticker!.isNotEmpty) asset.ticker!,
+    ].join(' · ');
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.superficie,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isProfit
-              ? AppColors.latao.withValues(alpha: 0.5)
-              : AppColors.error.withValues(alpha: 0.3),
-        ),
-      ),
+    return LemeCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 6, 16),
+      onTap: onTap,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.latao.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      _typeIcon(),
-                      color: AppColors.lataoClaro,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        asset.name,
-                        style: const TextStyle(
-                          color: AppColors.marfim,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (asset.ticker != null)
-                        Text(
-                          asset.ticker!,
-                          style: TextStyle(
-                            color: AppColors.cinza.withValues(alpha: 0.7),
-                            fontSize: 12,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+              LemeIconBox(
+                icon: assetTypeIcon(asset.type),
+                color: assetTypeColor(asset.type),
               ),
-              PopupMenuButton<String>(
-                color: AppColors.superficie,
-                icon: Icon(
-                  Icons.more_vert,
-                  color: AppColors.marfim.withValues(alpha: 0.7),
-                  size: 20,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      asset.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowTitle,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      details,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption,
+                    ),
+                  ],
                 ),
-                onSelected: (value) {
-                  if (value == 'edit') onEdit?.call();
-                  if (value == 'delete') onDelete?.call();
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_rounded, size: 18, color: AppColors.marfim),
-                        SizedBox(width: 8),
-                        Text('Editar', style: TextStyle(color: AppColors.marfim)),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_rounded, size: 18, color: AppColors.error),
-                        SizedBox(width: 8),
-                        Text('Excluir', style: TextStyle(color: AppColors.error)),
-                      ],
-                    ),
-                  ),
-                ],
               ),
+              if (onOptions != null)
+                IconButton(
+                  tooltip: 'Opções do ativo',
+                  onPressed: onOptions,
+                  icon: const Icon(Icons.more_vert_rounded, color: AppColors.cinza, size: 20),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildInfoColumn(
-                  'Valor atual',
-                  'R\$ ${asset.value.toStringAsFixed(2).replaceAll('.', ',')}',
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: LemeStat(
+                    label: 'Atual',
+                    value: formatMoney(asset.value),
+                    valueSize: 14,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildInfoColumn(
-                  'Investido',
-                  'R\$ ${asset.investedValue.toStringAsFixed(2).replaceAll('.', ',')}',
-                ),
-              ),
-              Expanded(
-                child: _buildInfoColumn(
-                  'Lucro',
-                  'R\$ ${asset.profit.abs().toStringAsFixed(2).replaceAll('.', ',')}',
-                  color: isProfit ? AppColors.success : AppColors.error,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _buildTag(asset.type.displayName),
-              const SizedBox(width: 8),
-              _buildTag(asset.category),
-              if (asset.institution != null) ...[
                 const SizedBox(width: 8),
-                _buildTag(asset.institution!),
+                Expanded(
+                  child: LemeStat(
+                    label: 'Investido',
+                    value: formatMoney(asset.investedValue),
+                    valueSize: 14,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: LemeStat(
+                    label: 'Rendimento',
+                    value: formatSignedMoney(asset.profit),
+                    valueSize: 14,
+                    valueColor: isProfit ? AppColors.success : AppColors.error,
+                  ),
+                ),
               ],
-            ],
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildInfoColumn(String label, String value, {Color? color}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: AppColors.cinza.withValues(alpha: 0.7),
-            fontSize: 11,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            color: color ?? AppColors.marfim,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTag(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.latao.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: AppColors.cinza.withValues(alpha: 0.8),
-          fontSize: 11,
-        ),
       ),
     );
   }
