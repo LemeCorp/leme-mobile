@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/formatters/currency_input_formatter.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/widgets/leme/leme.dart';
 
 class MoneyInputField extends StatelessWidget {
   final String label;
@@ -21,60 +20,19 @@ class MoneyInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.marfim,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          autofocus: false,
-          readOnly: readOnly,
-          keyboardType: TextInputType.number,
-          inputFormatters: [const CurrencyInputFormatter()],
-          style: const TextStyle(color: AppColors.marfim, fontSize: 15),
-          decoration: InputDecoration(
-            hintText: 'Ex: 3.000,00',
-            prefixText: 'R\$ ',
-            filled: true,
-            fillColor: AppColors.background.withValues(alpha: 0.3),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(
-                color: AppColors.lataoClaro.withValues(alpha: 0.3),
-              ),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(
-                color: AppColors.lataoClaro.withValues(alpha: 0.3),
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(
-                color: AppColors.lataoClaro,
-              ),
-            ),
-          ),
-          onChanged: (_) => onChanged?.call(),
-          validator: validator ??
-              (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Preencha este campo';
-                }
-                return null;
-              },
-        ),
-      ],
+    return LemeTextField.money(
+      label: label,
+      controller: controller,
+      hint: 'Ex: 3.000,00',
+      readOnly: readOnly,
+      onChanged: onChanged == null ? null : (_) => onChanged!(),
+      validator: validator ??
+          (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Preencha este campo';
+            }
+            return null;
+          },
     );
   }
 }
-
