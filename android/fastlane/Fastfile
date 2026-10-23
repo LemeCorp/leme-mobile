@@ -1,0 +1,20 @@
+default_platform(:android)
+
+platform :android do
+  desc "Build and deploy the Android app to the Play Store (internal track)"
+  lane :deploy do
+    build_number = ENV["GITHUB_RUN_NUMBER"] || "1"
+
+    Dir.chdir("..") do
+      sh("flutter", "build", "appbundle", "--release", "--build-number=#{build_number}")
+    end
+
+    upload_to_play_store(
+      track: "alpha",
+      aab: "../build/app/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
