@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/brand/brand.dart';
 import '../../../../core/widgets/leme/leme.dart';
-import '../../../../core/widgets/leme_logo.dart';
 import '../../../../routes/app_routes.dart';
 import '../controllers/register_controller.dart';
 

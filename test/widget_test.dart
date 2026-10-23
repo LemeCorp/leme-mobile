@@ -1,3 +1,4 @@
+import 'package:finance_app_mobile/core/widgets/brand/brand.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/check_auth_usecase.dart';
 import 'package:finance_app_mobile/features/auth/presentation/pages/splash_page.dart';
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ void main() {
         home: const SplashPage(),
       ),
     );
-    expect(find.text('Leme'), findsOneWidget);
+    expect(find.byType(LemeEmblem), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   });
