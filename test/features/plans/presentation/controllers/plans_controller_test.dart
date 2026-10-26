@@ -1,107 +1,72 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:fpdart/fpdart.dart';
 import 'package:finance_app_mobile/features/plans/domain/entities/plan.dart';
 import 'package:finance_app_mobile/features/plans/domain/repositories/plan_repository.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/get_plans_usecase.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/get_user_plan_usecase.dart';
-import 'package:finance_app_mobile/features/plans/domain/usecases/subscribe_plan_usecase.dart';
+import 'package:finance_app_mobile/features/plans/domain/usecases/subscription_usecases.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/plans_controller.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+
+import '../../fakes.dart';
 
 class FakePlanRepository implements PlanRepository {
-  List<Plan> plans = [
-    Plan(
-      id: 'plan-1',
-      type: 'FREE',
-      name: 'Grátis',
-      description: 'Controle manual',
-      price: 0,
-      billingPeriod: 'MONTHLY',
-      active: true,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    ),
-    Plan(
-      id: 'plan-2',
-      type: 'PLUS',
-      name: 'Plus',
-      description: 'Controle automático',
-      price: 9.9,
-      billingPeriod: 'MONTHLY',
-      active: true,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    ),
-  ];
-
-  Plan? currentPlan;
+  Plan? userPlan;
   bool shouldFail = false;
 
   @override
   Future<Either<String, List<Plan>>> getPlans() async {
     if (shouldFail) return const Left('Erro ao buscar planos');
-    return Right(plans);
+    return Right([freePlan, plusPlan, proPlan]);
   }
 
   @override
   Future<Either<String, Plan?>> getUserPlan() async {
     if (shouldFail) return const Left('Erro ao buscar plano');
-    return Right(currentPlan ?? plans.first);
-  }
-
-  @override
-  Future<Either<String, Plan>> subscribePlan({
-    String? planId,
-    String? planType,
-  }) async {
-    if (shouldFail) return const Left('Erro ao alterar plano');
-    final selected = plans.firstWhere((p) => p.id == planId || p.type == planType);
-    currentPlan = selected;
-    return Right(selected);
+    return Right(userPlan);
   }
 }
 
 void main() {
-  late FakePlanRepository fakeRepository;
+  late FakePlanRepository planRepository;
+  late FakeSubscriptionRepository subscriptionRepository;
   late PlansController controller;
 
   setUp(() {
-    fakeRepository = FakePlanRepository();
+    planRepository = FakePlanRepository();
+    subscriptionRepository = FakeSubscriptionRepository();
     controller = PlansController(
-      GetPlansUseCase(fakeRepository),
-      GetUserPlanUseCase(fakeRepository),
-      SubscribePlanUseCase(fakeRepository),
+      GetPlansUseCase(planRepository),
+      GetUserPlanUseCase(planRepository),
+      GetSubscriptionUseCase(subscriptionRepository),
     );
   });
 
-  group('PlansController', () {
-    test('loadPlans loads all plans and sets user plan', () async {
-      await controller.loadPlans();
+  test('sem plano informado o usuário fica no Free', () async {
+    await controller.loadPlans();
 
-      expect(controller.isLoading, isFalse);
-      expect(controller.errorMessage, isNull);
-      expect(controller.plans.length, 2);
-      expect(controller.currentPlan?.type, 'FREE');
-    });
+    expect(controller.status, PlansStatus.success);
+    expect(controller.plans, hasLength(3));
+    expect(controller.currentPlan, freePlan);
+    expect(controller.subscription, isNull);
+    expect(controller.isCurrent(freePlan), isTrue);
+  });
 
-    test('subscribe changes current plan successfully', () async {
-      await controller.loadPlans();
-      final plusPlan = controller.plans[1];
+  test('carrega o plano efetivo e a assinatura', () async {
+    planRepository.userPlan = plusPlan;
+    subscriptionRepository.subscriptionResult = Right(buildSubscription());
 
-      final success = await controller.subscribe(plusPlan);
+    await controller.loadPlans();
 
-      expect(success, isTrue);
-      expect(controller.currentPlan?.type, 'PLUS');
-      expect(controller.successMessage, contains('Plus'));
-    });
+    expect(controller.currentPlan, plusPlan);
+    expect(controller.subscription?.isActive, isTrue);
+  });
 
-    test('subscribe handles error gracefully', () async {
-      await controller.loadPlans();
-      fakeRepository.shouldFail = true;
+  test('erro ao carregar planos', () async {
+    planRepository.shouldFail = true;
 
-      final success = await controller.subscribe(controller.plans[1]);
+    await controller.loadPlans();
 
-      expect(success, isFalse);
-      expect(controller.errorMessage, isNotNull);
-    });
+    expect(controller.status, PlansStatus.error);
+    expect(controller.errorMessage, isNotNull);
   });
 }

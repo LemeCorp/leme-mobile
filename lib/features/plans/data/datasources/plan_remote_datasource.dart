@@ -29,16 +29,4 @@ class PlanRemoteDataSource {
     if (response.data == null) return null;
     return PlanModel.fromJson(response.data as Map<String, dynamic>);
   }
-
-  Future<PlanModel> subscribePlan({String? planId, String? planType}) async {
-    final userId = await _getUserId();
-    final response = await _dio.post(
-      '/users/$userId/plan/subscribe',
-      data: {
-        'planId': ?planId,
-        'planType': ?planType,
-      },
-    );
-    return PlanModel.fromJson(response.data as Map<String, dynamic>);
-  }
 }
