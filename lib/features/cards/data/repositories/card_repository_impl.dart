@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../core/error/api_failure.dart';
 import '../../domain/entities/card.dart';
 import '../../domain/repositories/card_repository.dart';
 import '../datasources/card_remote_datasource.dart';
@@ -47,7 +48,9 @@ class CardRepositoryImpl implements CardRepository {
       );
       return Right(model.toEntity());
     } catch (e) {
-      return Left('Erro ao cadastrar cartão: $e');
+      return Left(
+        ApiFailure.from(e, fallback: 'Erro ao cadastrar cartão').message,
+      );
     }
   }
 

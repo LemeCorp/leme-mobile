@@ -133,7 +133,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   LemeListTile(
                     icon: Icons.workspace_premium_outlined,
                     title: 'Plano de assinatura',
-                    onTap: () => _open(AppRoutes.plans),
+                    onTap: () => _open(AppRoutes.mySubscription),
                   ),
                   LemeListTile(
                     icon: Icons.lock_outline_rounded,

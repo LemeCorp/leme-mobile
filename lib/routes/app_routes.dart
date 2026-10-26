@@ -13,5 +13,18 @@ class AppRoutes {
   static const String loans = '/loans';
   static const String notifications = '/notifications';
   static const String plans = '/plans';
+  static const String checkoutHolder = '/plans/checkout/holder';
+  static const String checkoutCard = '/plans/checkout/card';
+  static const String checkoutReview = '/plans/checkout/review';
+  static const String checkoutProcessing = '/plans/checkout/processing';
+  static const String checkoutSuccess = '/plans/checkout/success';
+  static const String checkoutRefused = '/plans/checkout/refused';
+  static const String mySubscription = '/subscription';
+  static const String changePlan = '/subscription/change-plan';
+  static const String paymentMethods = '/subscription/payment-methods';
+  static const String addPaymentMethod = '/subscription/payment-methods/new';
+  static const String billingHolder = '/subscription/payment-methods/holder';
+  static const String paymentHistory = '/subscription/payments';
+  static const String cancelSubscription = '/subscription/cancel';
   static const String updateAvailable = '/update-available';
 }
