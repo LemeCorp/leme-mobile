@@ -5,6 +5,8 @@ import '../../domain/usecases/create_card_usecase.dart';
 import '../../domain/usecases/delete_card_usecase.dart';
 import '../../domain/usecases/get_cards_usecase.dart';
 import '../../domain/usecases/update_card_usecase.dart';
+import '../../../plans/domain/entities/plan.dart';
+import '../../../plans/domain/usecases/get_user_plan_usecase.dart';
 
 enum CardsStatus { initial, loading, success, error }
 
@@ -13,6 +15,7 @@ class CardsController extends ChangeNotifier {
   final CreateCardUseCase _createCardUseCase;
   final UpdateCardUseCase _updateCardUseCase;
   final DeleteCardUseCase _deleteCardUseCase;
+  final GetUserPlanUseCase _getUserPlanUseCase;
 
   CardsStatus _status = CardsStatus.initial;
   List<CreditCard> _cards = [];
@@ -23,11 +26,22 @@ class CardsController extends ChangeNotifier {
     this._createCardUseCase,
     this._updateCardUseCase,
     this._deleteCardUseCase,
+    this._getUserPlanUseCase,
   );
 
   CardsStatus get status => _status;
   List<CreditCard> get cards => _cards;
   String? get errorMessage => _errorMessage;
+
+  /// Plano efetivo quando o usuário já atingiu o limite de cartões dele
+  /// (`null` se ainda pode cadastrar ou se não deu para consultar o plano).
+  Future<Plan?> planAtCardLimit() async {
+    final result = await _getUserPlanUseCase();
+    final plan = result.getOrElse((_) => null);
+    final limit = plan?.maxCardsLimit;
+    if (plan == null || limit == null) return null;
+    return _cards.length >= limit ? plan : null;
+  }
 
   Future<void> loadCards() async {
     _status = CardsStatus.loading;

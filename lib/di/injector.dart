@@ -84,8 +84,15 @@ import 'package:finance_app_mobile/features/plans/data/repositories/plan_reposit
 import 'package:finance_app_mobile/features/plans/domain/repositories/plan_repository.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/get_plans_usecase.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/get_user_plan_usecase.dart';
-import 'package:finance_app_mobile/features/plans/domain/usecases/subscribe_plan_usecase.dart';
+import 'package:finance_app_mobile/features/plans/data/datasources/subscription_remote_datasource.dart';
+import 'package:finance_app_mobile/features/plans/data/repositories/subscription_repository_impl.dart';
+import 'package:finance_app_mobile/features/plans/domain/repositories/subscription_repository.dart';
+import 'package:finance_app_mobile/features/plans/domain/usecases/billing_usecases.dart';
+import 'package:finance_app_mobile/features/plans/domain/usecases/subscription_usecases.dart';
+import 'package:finance_app_mobile/features/plans/presentation/controllers/checkout_controller.dart';
+import 'package:finance_app_mobile/features/plans/presentation/controllers/payment_methods_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/plans_controller.dart';
+import 'package:finance_app_mobile/features/plans/presentation/controllers/subscription_controller.dart';
 import 'package:finance_app_mobile/features/notifications/data/datasources/notification_remote_datasource.dart';
 import 'package:finance_app_mobile/features/notifications/data/repositories/notification_repository_impl.dart';
 import 'package:finance_app_mobile/features/notifications/domain/repositories/notification_repository.dart';
@@ -247,6 +254,7 @@ Future<void> initializeDependencies() async {
         injector<CreateCardUseCase>(),
         injector<UpdateCardUseCase>(),
         injector<DeleteCardUseCase>(),
+        injector<GetUserPlanUseCase>(),
       ),
     );
   }
@@ -539,17 +547,82 @@ Future<void> initializeDependencies() async {
       () => GetUserPlanUseCase(injector<PlanRepository>()),
     );
   }
-  if (!injector.isRegistered<SubscribePlanUseCase>()) {
-    injector.registerLazySingleton<SubscribePlanUseCase>(
-      () => SubscribePlanUseCase(injector<PlanRepository>()),
+  // Subscription Dependencies (cobrança e assinatura no Asaas)
+  if (!injector.isRegistered<SubscriptionRemoteDataSource>()) {
+    injector.registerLazySingleton<SubscriptionRemoteDataSource>(
+      () => SubscriptionRemoteDataSource(injector<Dio>(), injector<FlutterSecureStorage>()),
     );
   }
+  if (!injector.isRegistered<SubscriptionRepository>()) {
+    injector.registerLazySingleton<SubscriptionRepository>(
+      () => SubscriptionRepositoryImpl(injector<SubscriptionRemoteDataSource>()),
+    );
+  }
+  void registerUseCase<T extends Object>(
+    T Function(SubscriptionRepository repository) create,
+  ) {
+    if (!injector.isRegistered<T>()) {
+      injector.registerLazySingleton<T>(
+        () => create(injector<SubscriptionRepository>()),
+      );
+    }
+  }
+
+  registerUseCase(GetBillingCustomerUseCase.new);
+  registerUseCase(SaveBillingCustomerUseCase.new);
+  registerUseCase(GetPaymentMethodsUseCase.new);
+  registerUseCase(AddPaymentMethodUseCase.new);
+  registerUseCase(SetDefaultPaymentMethodUseCase.new);
+  registerUseCase(RemovePaymentMethodUseCase.new);
+  registerUseCase(GetSubscriptionUseCase.new);
+  registerUseCase(SubscribeUseCase.new);
+  registerUseCase(PreviewPlanChangeUseCase.new);
+  registerUseCase(ChangePlanUseCase.new);
+  registerUseCase(CancelSubscriptionUseCase.new);
+  registerUseCase(ReactivateSubscriptionUseCase.new);
+  registerUseCase(RetryPaymentUseCase.new);
+  registerUseCase(GetPaymentHistoryUseCase.new);
+
   if (!injector.isRegistered<PlansController>()) {
     injector.registerLazySingleton<PlansController>(
       () => PlansController(
         injector<GetPlansUseCase>(),
         injector<GetUserPlanUseCase>(),
-        injector<SubscribePlanUseCase>(),
+        injector<GetSubscriptionUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<CheckoutController>()) {
+    injector.registerLazySingleton<CheckoutController>(
+      () => CheckoutController(
+        injector<GetBillingCustomerUseCase>(),
+        injector<SaveBillingCustomerUseCase>(),
+        injector<SubscribeUseCase>(),
+        injector<ChangePlanUseCase>(),
+        injector<GetSubscriptionUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<SubscriptionController>()) {
+    injector.registerLazySingleton<SubscriptionController>(
+      () => SubscriptionController(
+        injector<GetSubscriptionUseCase>(),
+        injector<GetPaymentHistoryUseCase>(),
+        injector<PreviewPlanChangeUseCase>(),
+        injector<ChangePlanUseCase>(),
+        injector<CancelSubscriptionUseCase>(),
+        injector<ReactivateSubscriptionUseCase>(),
+        injector<RetryPaymentUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<PaymentMethodsController>()) {
+    injector.registerLazySingleton<PaymentMethodsController>(
+      () => PaymentMethodsController(
+        injector<GetPaymentMethodsUseCase>(),
+        injector<AddPaymentMethodUseCase>(),
+        injector<SetDefaultPaymentMethodUseCase>(),
+        injector<RemovePaymentMethodUseCase>(),
       ),
     );
   }
