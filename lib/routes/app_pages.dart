@@ -9,6 +9,18 @@ import '../features/settings/presentation/pages/profile_page.dart';
 import '../features/settings/presentation/pages/change_password_page.dart';
 import '../features/patrimony/presentation/pages/patrimony_page.dart';
 import '../features/loans/presentation/pages/loans_page.dart';
+import '../features/plans/presentation/pages/add_payment_method_page.dart';
+import '../features/plans/presentation/pages/cancel_subscription_page.dart';
+import '../features/plans/presentation/pages/change_plan_page.dart';
+import '../features/plans/presentation/pages/checkout_card_page.dart';
+import '../features/plans/presentation/pages/checkout_holder_page.dart';
+import '../features/plans/presentation/pages/checkout_processing_page.dart';
+import '../features/plans/presentation/pages/checkout_refused_page.dart';
+import '../features/plans/presentation/pages/checkout_review_page.dart';
+import '../features/plans/presentation/pages/checkout_success_page.dart';
+import '../features/plans/presentation/pages/my_subscription_page.dart';
+import '../features/plans/presentation/pages/payment_history_page.dart';
+import '../features/plans/presentation/pages/payment_methods_page.dart';
 import '../features/plans/presentation/pages/plans_page.dart';
 import '../features/finance_config/presentation/pages/finance_config_page.dart';
 import '../features/notifications/presentation/pages/notifications_page.dart';
@@ -30,6 +42,20 @@ class AppPages {
         AppRoutes.patrimony: (_) => const PatrimonyPage(),
         AppRoutes.loans: (_) => const LoansPage(),
         AppRoutes.plans: (_) => const PlansPage(),
+        AppRoutes.checkoutHolder: (_) => const CheckoutHolderPage(),
+        AppRoutes.checkoutCard: (_) => const CheckoutCardPage(),
+        AppRoutes.checkoutReview: (_) => const CheckoutReviewPage(),
+        AppRoutes.checkoutProcessing: (_) => const CheckoutProcessingPage(),
+        AppRoutes.checkoutSuccess: (_) => const CheckoutSuccessPage(),
+        AppRoutes.checkoutRefused: (_) => const CheckoutRefusedPage(),
+        AppRoutes.mySubscription: (_) => const MySubscriptionPage(),
+        AppRoutes.changePlan: (_) => const ChangePlanPage(),
+        AppRoutes.paymentMethods: (_) => const PaymentMethodsPage(),
+        AppRoutes.addPaymentMethod: (_) => const AddPaymentMethodPage(),
+        AppRoutes.billingHolder: (_) =>
+            const CheckoutHolderPage(standalone: true),
+        AppRoutes.paymentHistory: (_) => const PaymentHistoryPage(),
+        AppRoutes.cancelSubscription: (_) => const CancelSubscriptionPage(),
         AppRoutes.notifications: (_) => const NotificationsPage(),
         AppRoutes.updateAvailable: (_) => const UpdateAvailablePage(),
       };
