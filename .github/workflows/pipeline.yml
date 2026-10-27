@@ -42,6 +42,18 @@ jobs:
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
 
+      - name: Setup .env from secrets
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::Secret API_URL não configurado"
+            exit 1
+          fi
+          echo "API_URL=$API_URL" > .env
+          echo "X_API_KEY=$X_API_KEY" >> .env
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+
       - name: Run Fastlane (Android)
         uses: maierj/fastlane-action@v3.0.0
         with:
