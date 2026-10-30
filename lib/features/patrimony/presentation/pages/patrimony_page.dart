@@ -134,11 +134,7 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
             tooltip: 'Atualizar cotações',
             onPressed: _isUpdatingPrices ? null : _onUpdatePrices,
             icon: _isUpdatingPrices
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const LemeLoader(size: 20)
                 : const Icon(Icons.sync_rounded),
           ),
           IconButton(
@@ -160,7 +156,7 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
             const Positioned.fill(
               child: ColoredBox(
                 color: AppColors.scrim,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: LemeLoader(size: 48)),
               ),
             ),
         ],
@@ -201,7 +197,7 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
 
     final summary = _controller.summary;
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: _reload,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),

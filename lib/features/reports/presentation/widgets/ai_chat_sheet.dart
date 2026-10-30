@@ -26,7 +26,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
     super.initState();
     _messages.add(
       const _ChatMessage(
-        text: 'Olá! Sou o assistente do Leme. Posso analisar seus gastos, '
+        text: 'Olá! Sou o Timão, seu assistente no Leme. Posso analisar seus gastos, '
             'comparar meses ou sugerir onde economizar. O que você quer saber?',
         isUser: false,
       ),
@@ -88,7 +88,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
     final height = MediaQuery.sizeOf(context).height * 0.8;
 
     return LemeSheet(
-      title: 'Assistente',
+      title: 'Timão',
       scrollable: false,
       contentPadding: EdgeInsets.zero,
       child: SizedBox(
@@ -122,11 +122,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                LemeLoader(size: 18, color: AppColors.cinza),
                 SizedBox(width: 10),
                 Text('Pensando…', style: TextStyle(color: AppColors.cinza, fontSize: 14)),
               ],

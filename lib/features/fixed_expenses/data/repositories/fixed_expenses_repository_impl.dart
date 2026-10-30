@@ -42,4 +42,40 @@ class FixedExpensesRepositoryImpl implements FixedExpensesRepository {
       return Left('Erro ao cadastrar despesa fixa: $e');
     }
   }
+
+  @override
+  Future<Either<String, FixedExpense>> updateFixedExpense({
+    required String id,
+    required String description,
+    required double value,
+    required String category,
+    required String paymentMethod,
+    required int dueDay,
+    String? cardId,
+  }) async {
+    try {
+      final response = await _remoteDataSource.updateFixedExpense(
+        id: id,
+        description: description,
+        value: value,
+        category: category,
+        paymentMethod: paymentMethod,
+        dueDay: dueDay,
+        cardId: cardId,
+      );
+      return Right(response.toEntity());
+    } catch (e) {
+      return Left('Erro ao atualizar despesa fixa: $e');
+    }
+  }
+
+  @override
+  Future<Either<String, Unit>> deleteFixedExpense(String id) async {
+    try {
+      await _remoteDataSource.deleteFixedExpense(id);
+      return const Right(unit);
+    } catch (e) {
+      return Left('Erro ao excluir despesa fixa: $e');
+    }
+  }
 }

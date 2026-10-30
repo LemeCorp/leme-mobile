@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../core/error/api_failure.dart';
 import '../../domain/entities/login_result.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -76,6 +77,50 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(response.toEntity());
     } catch (e) {
       return Left('Erro ao atualizar perfil: $e');
+    }
+  }
+
+  @override
+  Future<Either<ApiFailure, Unit>> forgotPassword({
+    required String email,
+  }) async {
+    try {
+      await _remoteDataSource.forgotPassword(email: email);
+      return const Right(unit);
+    } catch (e) {
+      return Left(ApiFailure.from(e, fallback: 'Não foi possível enviar o código.'));
+    }
+  }
+
+  @override
+  Future<Either<ApiFailure, String>> verifyResetCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      final resetToken = await _remoteDataSource.verifyResetCode(
+        email: email,
+        code: code,
+      );
+      return Right(resetToken);
+    } catch (e) {
+      return Left(ApiFailure.from(e, fallback: 'Não foi possível validar o código.'));
+    }
+  }
+
+  @override
+  Future<Either<ApiFailure, Unit>> resetPassword({
+    required String resetToken,
+    required String password,
+  }) async {
+    try {
+      await _remoteDataSource.resetPassword(
+        resetToken: resetToken,
+        password: password,
+      );
+      return const Right(unit);
+    } catch (e) {
+      return Left(ApiFailure.from(e, fallback: 'Não foi possível alterar a senha.'));
     }
   }
 }

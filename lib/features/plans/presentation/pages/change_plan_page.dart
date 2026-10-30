@@ -85,7 +85,7 @@ class _ChangePlanPageState extends State<ChangePlanPage> {
                   message: _controller.errorMessage,
                 )
               else
-                const Center(child: CircularProgressIndicator()),
+                const Center(child: LemeLoader()),
             ],
           );
         }

@@ -437,14 +437,7 @@ class DestructiveOutlineButton extends StatelessWidget {
           side: BorderSide(color: AppColors.error.withValues(alpha: 0.45)),
         ),
         child: loading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: AppColors.error,
-                ),
-              )
+            ? const LemeLoader(size: 24, color: AppColors.error)
             : Text(label),
       ),
     );

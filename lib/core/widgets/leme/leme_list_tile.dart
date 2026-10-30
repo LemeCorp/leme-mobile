@@ -78,3 +78,45 @@ class LemeListTile extends StatelessWidget {
     return InkWell(onTap: onTap, child: row);
   }
 }
+
+/// Fundo revelado ao deslizar uma linha (ex.: editar à esquerda, excluir à direita).
+class LemeSwipeBackground extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final Alignment alignment;
+
+  const LemeSwipeBackground({
+    super.key,
+    required this.color,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.alignment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: color,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: iconColor, size: 20),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: iconColor,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
