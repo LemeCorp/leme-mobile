@@ -216,7 +216,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
 
     final expenses = _filteredExpenses;
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: _reload,
       child: Center(
         child: ConstrainedBox(

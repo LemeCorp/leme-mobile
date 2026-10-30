@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../core/error/api_failure.dart';
 import '../entities/login_result.dart';
 import '../entities/user.dart';
 
@@ -26,5 +27,19 @@ abstract class AuthRepository {
     String? phone,
     String? currentPassword,
     String? password,
+  });
+
+  /// Verifica se o email existe e envia um código de 6 dígitos (válido por 1 min).
+  Future<Either<ApiFailure, Unit>> forgotPassword({required String email});
+
+  /// Valida o código recebido e devolve o `resetToken` usado na troca de senha.
+  Future<Either<ApiFailure, String>> verifyResetCode({
+    required String email,
+    required String code,
+  });
+
+  Future<Either<ApiFailure, Unit>> resetPassword({
+    required String resetToken,
+    required String password,
   });
 }

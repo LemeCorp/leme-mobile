@@ -66,4 +66,31 @@ class AuthRemoteDataSource {
     final response = await _dio.put('/users/$id', data: data);
     return UserModel.fromJson(response.data as Map<String, dynamic>);
   }
+
+  Future<void> forgotPassword({required String email}) async {
+    await _dio.post('/auth/forgot-password', data: {
+      'email': email.toLowerCase(),
+    });
+  }
+
+  Future<String> verifyResetCode({
+    required String email,
+    required String code,
+  }) async {
+    final response = await _dio.post('/auth/verify-code', data: {
+      'email': email.toLowerCase(),
+      'code': code,
+    });
+    return (response.data as Map<String, dynamic>)['resetToken'] as String;
+  }
+
+  Future<void> resetPassword({
+    required String resetToken,
+    required String password,
+  }) async {
+    await _dio.post('/auth/reset-password', data: {
+      'resetToken': resetToken,
+      'password': password,
+    });
+  }
 }
