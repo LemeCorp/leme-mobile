@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../brand/leme_wheel.dart';
 
 /// Barra de progresso arredondada (trilha grafite, preenchimento latão).
 class LemeProgressBar extends StatelessWidget {
@@ -230,5 +231,29 @@ class LemeStat extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Indicador de carregamento do Leme: o timão girando, como na abertura.
+/// Substitui o `CircularProgressIndicator` em todo o app.
+class LemeLoader extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const LemeLoader({super.key, this.size = 36, this.color = AppColors.marfim});
+
+  @override
+  Widget build(BuildContext context) {
+    // Com "reduzir movimento" ligado, o timão fica parado.
+    final Widget wheel = MediaQuery.disableAnimationsOf(context)
+        ? LemeWheel(size: size, color: color)
+        : RepeatingAnimationBuilder<double>(
+            animatable: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 1200),
+            builder: (_, turns, _) =>
+                LemeWheel(size: size, color: color, turns: turns),
+          );
+
+    return Semantics(label: 'Carregando', child: wheel);
   }
 }

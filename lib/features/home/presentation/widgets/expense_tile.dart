@@ -117,14 +117,14 @@ class ExpenseTile extends StatelessWidget {
     return Dismissible(
       key: ValueKey('expense_${expense.id}'),
       direction: DismissDirection.horizontal,
-      background: const _SwipeBackground(
+      background: const LemeSwipeBackground(
         color: AppColors.elevado,
         icon: Icons.edit_outlined,
         iconColor: AppColors.lataoClaro,
         label: 'Editar',
         alignment: Alignment.centerLeft,
       ),
-      secondaryBackground: _SwipeBackground(
+      secondaryBackground: LemeSwipeBackground(
         color: AppColors.error.withValues(alpha: 0.18),
         icon: Icons.delete_outline_rounded,
         iconColor: AppColors.error,
@@ -142,46 +142,6 @@ class ExpenseTile extends StatelessWidget {
       child: Semantics(
         hint: 'Toque para editar ou excluir',
         child: InkWell(onTap: () => _showActions(context), child: row),
-      ),
-    );
-  }
-}
-
-class _SwipeBackground extends StatelessWidget {
-  final Color color;
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final Alignment alignment;
-
-  const _SwipeBackground({
-    required this.color,
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.alignment,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: color,
-      alignment: alignment,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: iconColor, size: 20),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: iconColor,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-        ],
       ),
     );
   }

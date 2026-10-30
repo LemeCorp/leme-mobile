@@ -56,7 +56,7 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
           header: const SubscriptionHeader(title: 'Histórico de cobranças'),
           children: [
             if (status == SubscriptionLoadStatus.loading && payments.isEmpty)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: LemeLoader())
             else if (status == SubscriptionLoadStatus.error)
               LemeErrorState(
                 message: _controller.errorMessage ?? 'Erro ao carregar',

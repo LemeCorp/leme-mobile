@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/auth/presentation/pages/forgot_password_page.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/register_page.dart';
 import '../features/auth/presentation/pages/splash_page.dart';
@@ -34,6 +35,7 @@ class AppPages {
         AppRoutes.splash: (_) => const SplashPage(),
         AppRoutes.login: (_) => const LoginPage(),
         AppRoutes.register: (_) => const RegisterPage(),
+        AppRoutes.forgotPassword: (_) => const ForgotPasswordPage(),
         AppRoutes.home: (_) => const HomePage(),
         AppRoutes.settings: (_) => const SettingsPage(),
         AppRoutes.financeConfig: (_) => const FinanceConfigPage(),

@@ -73,7 +73,7 @@ class _CancelSubscriptionPageState extends State<CancelSubscriptionPage> {
         if (subscription == null) {
           return const SubscriptionScaffold(
             header: header,
-            children: [Center(child: CircularProgressIndicator())],
+            children: [Center(child: LemeLoader())],
           );
         }
 
