@@ -113,7 +113,7 @@ class _CheckoutCardPageState extends State<CheckoutCardPage> {
           children: [
             const CheckoutStepTitle(title: 'Cartão de crédito'),
             if (loading)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: LemeLoader())
             else if (_choosingSaved) ...[
               for (final method in _methods.usableMethods)
                 _SavedCardOption(

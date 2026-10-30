@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'leme_indicators.dart';
 
 /// Botão primário (marfim sobre carvão), 52 px, com estado de carregamento.
 class LemePrimaryButton extends StatelessWidget {
@@ -23,14 +24,7 @@ class LemePrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget child;
     if (loading) {
-      child = const SizedBox(
-        width: 22,
-        height: 22,
-        child: CircularProgressIndicator(
-          strokeWidth: 2.5,
-          color: AppColors.background,
-        ),
-      );
+      child = const LemeLoader(size: 24, color: AppColors.background);
     } else if (icon != null) {
       child = Row(
         mainAxisSize: MainAxisSize.min,

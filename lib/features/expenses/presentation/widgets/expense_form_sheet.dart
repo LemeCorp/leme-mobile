@@ -10,19 +10,26 @@ import '../../../../core/utils/color_utils.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../cards/domain/entities/card.dart';
 import '../../../cards/domain/usecases/get_cards_usecase.dart';
+import '../../../fixed_expenses/domain/entities/fixed_expense.dart';
 import '../../../fixed_expenses/presentation/controllers/fixed_expenses_controller.dart';
 import '../../../home/domain/entities/expense.dart';
 import '../../../home/presentation/controllers/home_controller.dart';
 import '../controllers/expense_controller.dart';
 
 /// Formulário de despesa: cria uma despesa avulsa, cria uma despesa fixa
-/// (interruptor "Despesa fixa") ou edita uma despesa existente.
-/// Fecha com `true` quando salva.
+/// (interruptor "Despesa fixa") ou edita uma despesa avulsa ([expense]) ou
+/// fixa ([fixedExpense]) existente. Fecha com `true` quando salva.
 class ExpenseFormSheet extends StatefulWidget {
   final Expense? expense;
+  final FixedExpense? fixedExpense;
   final bool initialFixed;
 
-  const ExpenseFormSheet({super.key, this.expense, this.initialFixed = false});
+  const ExpenseFormSheet({
+    super.key,
+    this.expense,
+    this.fixedExpense,
+    this.initialFixed = false,
+  });
 
   @override
   State<ExpenseFormSheet> createState() => _ExpenseFormSheetState();
@@ -44,19 +51,41 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
   String? _cardId;
   bool _cardsLoading = false;
 
-  bool get _isEdit => widget.expense != null;
+  bool get _isEditFixed => widget.fixedExpense != null;
+  bool get _isEdit => widget.expense != null || _isEditFixed;
   bool get _isCredit => _paymentMethod == 'CREDIT_CARD';
 
   @override
   void initState() {
     super.initState();
-    _fixed = widget.initialFixed;
-    _loadingExpense = _isEdit;
-    if (_isEdit) {
+    _fixed = widget.initialFixed || _isEditFixed;
+    _loadingExpense = widget.expense != null;
+    if (widget.expense != null) {
       _loadExpense();
     } else {
+      if (_isEditFixed) _fillFixedExpense(widget.fixedExpense!);
       _loadCards();
     }
+  }
+
+  void _fillFixedExpense(FixedExpense expense) {
+    _descriptionController.text = expense.description;
+    _valueController.text = CurrencyInputFormatter.format(expense.value);
+    _category = expense.category;
+    _paymentMethod = expense.paymentMethod;
+    _cardId = expense.cardId;
+    _date = _nextDateWithDay(expense.dueDay);
+  }
+
+  /// Próxima data (a partir deste mês) que tem o dia [day], para o vencimento
+  /// 31 não virar 30 ao salvar sem mexer na data.
+  static DateTime _nextDateWithDay(int day) {
+    final now = DateTime.now();
+    for (var i = 0; i < 12; i++) {
+      final date = DateTime(now.year, now.month + i, day);
+      if (date.day == day) return date;
+    }
+    return now;
   }
 
   @override
@@ -152,7 +181,22 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
     String? error;
     String success;
 
-    if (_isEdit) {
+    if (_isEditFixed) {
+      final controller = GetIt.instance<FixedExpensesController>();
+      final ok = await controller.updateFixedExpense(
+        id: widget.fixedExpense!.id,
+        description: description,
+        value: value,
+        category: _category,
+        paymentMethod: _paymentMethod,
+        dueDay: _date.day,
+        cardId: cardId,
+      );
+      error = ok
+          ? null
+          : controller.errorMessage ?? 'Erro ao atualizar despesa fixa';
+      success = 'Despesa fixa atualizada';
+    } else if (_isEdit) {
       final ok = await GetIt.instance<HomeController>().updateExpense(
         id: widget.expense!.id,
         description: description,
@@ -210,6 +254,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
   }
 
   String get _title {
+    if (_isEditFixed) return 'Editar despesa fixa';
     if (_isEdit) return 'Editar despesa';
     return _fixed ? 'Nova despesa fixa' : 'Nova despesa';
   }
@@ -221,7 +266,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
         title: _title,
         child: const Padding(
           padding: EdgeInsets.symmetric(vertical: 48),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: LemeLoader()),
         ),
       );
     }
@@ -349,11 +394,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
           height: 52,
           child: Align(
             alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            child: LemeLoader(size: 22),
           ),
         ),
       );

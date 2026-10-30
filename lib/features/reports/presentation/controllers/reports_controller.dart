@@ -170,7 +170,12 @@ class ReportsController extends ChangeNotifier {
     _isGeneratingAi = true;
     notifyListeners();
 
-    final prompt = StringBuffer();
+    final prompt = StringBuffer()
+      ..writeln(
+        'Você é o Timão, o assistente financeiro pessoal do app Leme. '
+        'Se perguntarem seu nome, responda que é o Timão.',
+      )
+      ..writeln();
     if (includeReportsData) {
       prompt.writeln(_buildContextPrompt());
       prompt.writeln();

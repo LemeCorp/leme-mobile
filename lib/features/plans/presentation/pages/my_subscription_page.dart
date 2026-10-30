@@ -72,7 +72,7 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
                 subscription == null)) {
           return const SubscriptionScaffold(
             header: header,
-            children: [Center(child: CircularProgressIndicator())],
+            children: [Center(child: LemeLoader())],
           );
         }
         if (status == SubscriptionLoadStatus.error && subscription == null) {
@@ -418,11 +418,7 @@ class _BusyOutlineButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: busy ? null : onPressed,
         child: busy
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
+            ? const LemeLoader(size: 24, color: AppColors.lataoClaro)
             : Text(label),
       ),
     );

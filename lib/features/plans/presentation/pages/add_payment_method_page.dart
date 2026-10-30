@@ -94,7 +94,7 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
               ),
         children: [
           if (_checkingHolder)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: LemeLoader())
           else
             CardForm(key: _formKey),
         ],
