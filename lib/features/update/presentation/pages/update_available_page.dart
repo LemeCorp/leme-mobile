@@ -3,7 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class UpdateAvailablePage extends StatelessWidget {
-  const UpdateAvailablePage({Key? key}) : super(key: key);
+  const UpdateAvailablePage({super.key});
 
   Future<void> _launchUrl() async {
     // Em um cenário real, você teria uma URL específica para a loja de aplicativos
