@@ -101,7 +101,7 @@ class _PlansPageState extends State<PlansPage> {
       builder: (context, _) {
         if (_controller.isLoading && _controller.plans.isEmpty) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(child: LemeLoader()),
           );
         }
         if (_controller.plans.isEmpty) {

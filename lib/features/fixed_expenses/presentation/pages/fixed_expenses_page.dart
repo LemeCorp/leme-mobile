@@ -15,7 +15,8 @@ class FixedExpensesPage extends StatefulWidget {
   /// Renda mensal, para mostrar quanto as fixas comprometem.
   final double? monthlyIncome;
 
-  /// Chamado depois de cadastrar uma fixa (a Home recarrega o resumo).
+  /// Chamado depois de cadastrar, editar ou excluir uma fixa (a Home recarrega
+  /// o resumo).
   final VoidCallback? onChanged;
 
   const FixedExpensesPage({super.key, this.monthlyIncome, this.onChanged});
@@ -53,6 +54,38 @@ class _FixedExpensesPageState extends State<FixedExpensesPage> {
       builder: (_) => const ExpenseFormSheet(initialFixed: true),
     );
     if (saved == true) widget.onChanged?.call();
+  }
+
+  Future<void> _onEdit(FixedExpense expense) async {
+    final saved = await showLemeSheet<bool>(
+      context,
+      builder: (_) => ExpenseFormSheet(fixedExpense: expense),
+    );
+    if (saved == true) widget.onChanged?.call();
+  }
+
+  Future<void> _onDelete(FixedExpense expense) async {
+    final confirmed = await showLemeConfirmDialog(
+      context,
+      title: 'Excluir despesa fixa?',
+      message: '"${expense.description}" deixará de ser descontada do seu '
+          'orçamento nos próximos meses.',
+      confirmLabel: 'Excluir',
+      destructive: true,
+    );
+
+    if (!confirmed || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final success = await _controller.deleteFixedExpense(expense.id);
+
+    showLemeSnackBarOn(
+      messenger,
+      success ? 'Despesa fixa excluída' : 'Erro ao excluir despesa fixa',
+      error: !success,
+    );
+
+    if (success) widget.onChanged?.call();
   }
 
   @override
@@ -120,7 +153,7 @@ class _FixedExpensesPageState extends State<FixedExpensesPage> {
     final today = DateTime.now();
     final ordered = [...items]..sort((a, b) => _order(a, today).compareTo(_order(b, today)));
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: _controller.loadFixedExpenses,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
@@ -136,7 +169,12 @@ class _FixedExpensesPageState extends State<FixedExpensesPage> {
           LemeGroup(
             children: [
               for (final expense in ordered)
-                _FixedExpenseTile(expense: expense, today: today),
+                _FixedExpenseTile(
+                  expense: expense,
+                  today: today,
+                  onEdit: () => _onEdit(expense),
+                  onDelete: () => _onDelete(expense),
+                ),
             ],
           ),
         ],
@@ -225,11 +263,41 @@ class _TotalCard extends StatelessWidget {
   }
 }
 
+/// Toque abre as ações; deslizar para a direita edita e para a esquerda exclui.
 class _FixedExpenseTile extends StatelessWidget {
   final FixedExpense expense;
   final DateTime today;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
-  const _FixedExpenseTile({required this.expense, required this.today});
+  const _FixedExpenseTile({
+    required this.expense,
+    required this.today,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  void _showActions(BuildContext context) {
+    final dayLabel = expense.dueDay.toString().padLeft(2, '0');
+    showLemeActions(
+      context,
+      title: expense.description,
+      subtitle: '${formatMoney(expense.value)} · todo dia $dayLabel',
+      actions: [
+        LemeSheetAction(
+          icon: Icons.edit_outlined,
+          label: 'Editar despesa fixa',
+          onTap: onEdit,
+        ),
+        LemeSheetAction(
+          icon: Icons.delete_outline_rounded,
+          label: 'Excluir despesa fixa',
+          destructive: true,
+          onTap: onDelete,
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,9 +324,10 @@ class _FixedExpenseTile extends StatelessWidget {
 
     final muted = passed || !expense.active;
 
-    return Semantics(
+    final row = Semantics(
       label: '${expense.description}, ${formatMoney(expense.value)}, '
           'vencimento dia $dayLabel. $subtitle',
+      hint: 'Toque para editar ou excluir',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -340,6 +409,35 @@ class _FixedExpenseTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    return Dismissible(
+      key: ValueKey('fixed_expense_${expense.id}'),
+      direction: DismissDirection.horizontal,
+      background: const LemeSwipeBackground(
+        color: AppColors.elevado,
+        icon: Icons.edit_outlined,
+        iconColor: AppColors.lataoClaro,
+        label: 'Editar',
+        alignment: Alignment.centerLeft,
+      ),
+      secondaryBackground: LemeSwipeBackground(
+        color: AppColors.error.withValues(alpha: 0.18),
+        icon: Icons.delete_outline_rounded,
+        iconColor: AppColors.error,
+        label: 'Excluir',
+        alignment: Alignment.centerRight,
+      ),
+      // A ação roda e a linha volta ao lugar; quem remove da lista é o controller.
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onEdit();
+        } else {
+          onDelete();
+        }
+        return false;
+      },
+      child: InkWell(onTap: () => _showActions(context), child: row),
     );
   }
 }

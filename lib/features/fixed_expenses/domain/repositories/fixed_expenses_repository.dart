@@ -12,4 +12,14 @@ abstract class FixedExpensesRepository {
     required int dueDay,
     String? cardId,
   });
+  Future<Either<String, FixedExpense>> updateFixedExpense({
+    required String id,
+    required String description,
+    required double value,
+    required String category,
+    required String paymentMethod,
+    required int dueDay,
+    String? cardId,
+  });
+  Future<Either<String, Unit>> deleteFixedExpense(String id);
 }

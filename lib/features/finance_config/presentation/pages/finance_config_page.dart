@@ -237,7 +237,7 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
 
   Widget _buildBody() {
     if (!_initialLoaded && _controller.status == FinanceConfigStatus.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: LemeLoader());
     }
     if (_controller.status == FinanceConfigStatus.error && !_initialLoaded) {
       return Center(

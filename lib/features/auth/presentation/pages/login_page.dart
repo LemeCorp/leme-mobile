@@ -61,6 +61,16 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  void _onForgotPassword() {
+    // Leva o email já digitado para não precisar redigitar.
+    final login = _emailController.text.trim();
+    Navigator.pushNamed(
+      context,
+      AppRoutes.forgotPassword,
+      arguments: login.contains('@') ? login : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final insets = MediaQuery.paddingOf(context);
@@ -313,7 +323,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(width: 12),
           TextButton(
-            onPressed: () {},
+            onPressed: _onForgotPassword,
             style: TextButton.styleFrom(
               foregroundColor: AppColors.lataoClaro,
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -352,14 +362,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             child: isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: AppColors.background,
-                    ),
-                  )
+                ? const LemeLoader(size: 24, color: AppColors.background)
                 : const Text('Entrar'),
           ),
         );

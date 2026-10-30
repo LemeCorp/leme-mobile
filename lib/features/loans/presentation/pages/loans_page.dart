@@ -154,7 +154,7 @@ class _LoansPageState extends State<LoansPage> {
     final active = _controller.activeLoans;
     final inactive = _controller.inactiveLoans;
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: _controller.loadLoans,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),

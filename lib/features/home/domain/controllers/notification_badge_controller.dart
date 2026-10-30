@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../../features/notifications/domain/repositories/notification_repository.dart';
-import '../../../../../../features/notifications/domain/usecases/notification_usecases.dart';
+import '../../../notifications/domain/usecases/notification_usecases.dart';
 
 class NotificationBadgeController extends ChangeNotifier {
   final CountUnreadNotificationsUseCase _countUnreadUseCase;

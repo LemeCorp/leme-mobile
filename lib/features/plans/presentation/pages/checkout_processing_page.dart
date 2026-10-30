@@ -86,16 +86,7 @@ class _Processing extends StatelessWidget {
     return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: 72,
-          height: 72,
-          child: CircularProgressIndicator(
-            strokeWidth: 6,
-            color: AppColors.lataoClaro,
-            backgroundColor: AppColors.linha,
-            semanticsLabel: 'Carregando',
-          ),
-        ),
+        LemeLoader(size: 72),
         SizedBox(height: 22),
         _Message(
           title: 'Processando pagamento',

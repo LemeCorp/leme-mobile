@@ -165,7 +165,7 @@ class _CardsPageState extends State<CardsPage> {
     final active = cards.where((c) => c.ativo).toList();
     final totalLimit = active.fold<double>(0, (sum, c) => sum + c.limiteDisponivel);
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: _controller.loadCards,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
