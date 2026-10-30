@@ -113,7 +113,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
               style: AppTextStyles.body.copyWith(fontSize: 14),
             ),
             if (loading)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: LemeLoader())
             else if (_controller.status == PaymentMethodsStatus.error)
               LemeErrorState(
                 message: _controller.errorMessage ?? 'Erro ao carregar',
@@ -160,11 +160,7 @@ class _MethodCard extends StatelessWidget {
     if (busy) {
       return const Padding(
         padding: EdgeInsets.all(12),
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: LemeLoader(size: 20),
       );
     }
     if (method.expired) {

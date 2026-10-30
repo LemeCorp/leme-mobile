@@ -66,7 +66,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   _buildYearSwitcher(),
                   LemeOutlineIconButton(
                     icon: Icons.auto_awesome_outlined,
-                    tooltip: 'Assistente financeiro',
+                    tooltip: 'Timão, assistente financeiro',
                     onPressed: _onOpenAi,
                   ),
                 ],
@@ -168,7 +168,7 @@ class _ReportsPageState extends State<ReportsPage> {
       );
     }
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: () => _controller.loadData(year: _selectedYear),
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),

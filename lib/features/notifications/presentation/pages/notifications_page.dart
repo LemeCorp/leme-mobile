@@ -124,7 +124,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           onOpened: _controller.loadNotifications,
         );
 
-    return RefreshIndicator(
+    return LemeRefreshIndicator(
       onRefresh: _controller.loadNotifications,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
