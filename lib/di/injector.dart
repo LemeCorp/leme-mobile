@@ -97,6 +97,7 @@ import 'package:finance_app_mobile/features/plans/domain/usecases/billing_usecas
 import 'package:finance_app_mobile/features/plans/domain/usecases/subscription_usecases.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/checkout_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/payment_methods_controller.dart';
+import 'package:finance_app_mobile/features/plans/presentation/controllers/plan_access_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/plans_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/subscription_controller.dart';
 import 'package:finance_app_mobile/features/notifications/data/datasources/notification_remote_datasource.dart';
@@ -285,7 +286,6 @@ Future<void> initializeDependencies() async {
         injector<CreateCardUseCase>(),
         injector<UpdateCardUseCase>(),
         injector<DeleteCardUseCase>(),
-        injector<GetUserPlanUseCase>(),
       ),
     );
   }
@@ -588,6 +588,15 @@ Future<void> initializeDependencies() async {
   if (!injector.isRegistered<GetUserPlanUseCase>()) {
     injector.registerLazySingleton<GetUserPlanUseCase>(
       () => GetUserPlanUseCase(injector<PlanRepository>()),
+    );
+  }
+  // Singleton: travas de plano consultadas pelo app inteiro
+  if (!injector.isRegistered<PlanAccessController>()) {
+    injector.registerLazySingleton<PlanAccessController>(
+      () => PlanAccessController(
+        injector<GetUserPlanUseCase>(),
+        injector<GetPlansUseCase>(),
+      ),
     );
   }
   // Subscription Dependencies (cobrança e assinatura no Asaas)

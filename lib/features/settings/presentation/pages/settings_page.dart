@@ -4,6 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../plans/domain/entities/plan_gate.dart';
+import '../../../plans/presentation/plan_access.dart';
+import '../../../plans/presentation/widgets/plan_lock_pill.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -45,6 +48,12 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _open(String route) async {
     await Navigator.pushNamed(context, route);
     if (route == AppRoutes.profile) _loadUser();
+  }
+
+  Future<void> _openPatrimony() async {
+    if (!await ensurePlanAccess(context, PlanGate.patrimony)) return;
+    if (!mounted) return;
+    await _open(AppRoutes.patrimony);
   }
 
   Future<void> _confirmLogout() async {
@@ -116,7 +125,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: Icons.trending_up_rounded,
                     title: 'Patrimônio',
                     subtitle: 'Investimentos e reservas',
-                    onTap: () => _open(AppRoutes.patrimony),
+                    trailing: const PlanLockPill(gate: PlanGate.patrimony),
+                    onTap: _openPatrimony,
                   ),
                   LemeListTile(
                     icon: Icons.account_balance_outlined,
