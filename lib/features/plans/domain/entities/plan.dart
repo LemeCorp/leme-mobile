@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import 'plan_feature.dart';
+import 'plan_gate.dart';
 
 enum PlanType {
   free('FREE'),
@@ -63,10 +64,15 @@ class Plan extends Equatable {
     }
   }
 
-  int? get maxCardsLimit {
-    final feat = getFeature(PlanFeatureCode.maxCards);
-    return feat?.limit;
-  }
+  /// A feature está ligada ao plano e marcada como incluída.
+  bool includes(PlanFeatureCode code) => getFeature(code)?.included ?? false;
+
+  bool unlocks(PlanGate gate) => gate.unlockedBy.any(includes);
+
+  /// Limite de uma feature de quantidade (MAX_CARDS); `null` = ilimitado.
+  /// Mesma regra do backend: sem a feature ligada ou sem `limit` não há
+  /// limite, e `included` não conta.
+  int? limitOf(PlanFeatureCode code) => getFeature(code)?.limit;
 
   @override
   List<Object?> get props => [

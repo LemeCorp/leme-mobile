@@ -10,6 +10,9 @@ import '../../../../routes/app_routes.dart';
 import '../../../cards/presentation/pages/cards_page.dart';
 import '../../../expenses/presentation/widgets/expense_form_sheet.dart';
 import '../../../fixed_expenses/presentation/pages/fixed_expenses_page.dart';
+import '../../../plans/domain/entities/plan_gate.dart';
+import '../../../plans/presentation/controllers/plan_access_controller.dart';
+import '../../../plans/presentation/plan_access.dart';
 import '../../../reports/presentation/pages/reports_page.dart';
 import '../../domain/entities/expense.dart';
 import '../controllers/home_controller.dart';
@@ -28,6 +31,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with RouteAware {
   final _controller = GetIt.instance<HomeController>();
+  final _planAccess = GetIt.instance<PlanAccessController>();
   int _selectedIndex = 0;
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
@@ -38,7 +42,10 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void initState() {
     super.initState();
     _controller.addListener(_onStateChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _planAccess.load();
+      _reload();
+    });
   }
 
   @override
@@ -54,8 +61,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
     super.dispose();
   }
 
+  // Na volta de qualquer tela (inclusive do fluxo de assinatura) o plano pode ter mudado
   @override
-  void didPopNext() => _reload();
+  void didPopNext() {
+    _planAccess.load();
+    _reload();
+  }
 
   void _onStateChanged() {
     if (!mounted) return;
@@ -96,6 +107,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
   }
 
   Future<void> _onAddExpense() async {
+    if (!await ensurePlanAccess(context, PlanGate.manualExpenses)) return;
+    if (!mounted) return;
     final saved = await showLemeSheet<bool>(
       context,
       builder: (_) => const ExpenseFormSheet(),

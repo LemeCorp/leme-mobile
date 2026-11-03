@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import 'asset_type.dart';
+import 'rate_type.dart';
 
 class Asset extends Equatable {
   final String id;
@@ -38,6 +39,15 @@ class Asset extends Equatable {
   });
 
   double get profit => value - investedValue;
+
+  RateType? get rateIndex => RateType.fromJson(rateType);
+
+  /// A API só projeta ativos com indexador (e taxa, quando o indexador pede).
+  bool get hasProjection {
+    final index = rateIndex;
+    if (index == null) return false;
+    return !index.requiresRate || rate != null;
+  }
 
   double get profitPercentage {
     if (investedValue == 0) return 0;
