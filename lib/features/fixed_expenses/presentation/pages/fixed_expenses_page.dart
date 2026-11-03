@@ -7,6 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../expenses/presentation/widgets/expense_form_sheet.dart';
+import '../../../plans/domain/entities/plan_gate.dart';
+import '../../../plans/presentation/plan_access.dart';
 import '../../domain/entities/fixed_expense.dart';
 import '../controllers/fixed_expenses_controller.dart';
 
@@ -49,6 +51,8 @@ class _FixedExpensesPageState extends State<FixedExpensesPage> {
   }
 
   Future<void> _onAdd() async {
+    if (!await ensurePlanAccess(context, PlanGate.manualExpenses)) return;
+    if (!mounted) return;
     final saved = await showLemeSheet<bool>(
       context,
       builder: (_) => const ExpenseFormSheet(initialFixed: true),
