@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../core/formatters/currency_input_formatter.dart';
+import '../../../../core/formatters/display_formatters.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../domain/entities/asset.dart';
 import '../../domain/entities/asset_type.dart';
+import '../../domain/entities/rate_type.dart';
 import '../controllers/asset_controller.dart';
 
 /// Cadastro ou edição de ativo. Fecha com `true` quando salva.
@@ -28,21 +31,68 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
   final _rateController = TextEditingController();
   final _notesController = TextEditingController();
   AssetType _type = AssetType.piggyBank;
-  String _rateType = 'CDI';
+  RateType _rateType = RateType.poupanca;
+  String _product = _fixedIncomeProducts.first;
+  DateTime? _dueDate;
   bool _saving = false;
 
-  static const _rateTypes = [
-    'CDI',
+  static const _fixedIncomeProducts = [
     'CDB',
-    'PRÉ-FIXADO',
-    'IPCA+',
-    'POUPANÇA',
-    'SELIC',
-    'IGPM+',
-    'OUTRO',
+    'LCI',
+    'LCA',
+    'Tesouro Direto',
+    'LC',
+    'Debênture',
+    'CRI',
+    'CRA',
+    'Outro',
   ];
 
   bool get _isEdit => widget.asset != null;
+
+  /// Indexadores que fazem sentido para cada tipo. Renda variável não tem taxa.
+  static List<RateType> _rateTypesFor(AssetType type) {
+    switch (type) {
+      case AssetType.piggyBank:
+        return const [RateType.poupanca, RateType.cdi];
+      case AssetType.fixedIncome:
+        return const [
+          RateType.cdi,
+          RateType.prefixado,
+          RateType.ipca,
+          RateType.selic,
+          RateType.igpm,
+          RateType.monthly,
+        ];
+      case AssetType.variableIncome:
+        return const [];
+    }
+  }
+
+  bool get _hasRate => _rateTypesFor(_type).isNotEmpty;
+  bool get _needsRateValue => _hasRate && _rateType.requiresRate;
+  bool get _isFixedIncome => _type == AssetType.fixedIncome;
+  bool get _isVariableIncome => _type == AssetType.variableIncome;
+
+  void _onTypeChanged(AssetType type) {
+    setState(() {
+      _type = type;
+      final allowed = _rateTypesFor(type);
+      if (allowed.isNotEmpty && !allowed.contains(_rateType)) _rateType = allowed.first;
+    });
+  }
+
+  Future<void> _selectDueDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dueDate ?? DateTime(now.year + 1, now.month, now.day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 50),
+      helpText: 'Vencimento',
+    );
+    if (picked != null) setState(() => _dueDate = picked);
+  }
 
   @override
   void initState() {
@@ -59,7 +109,15 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
           a.rate != null ? a.rate!.toStringAsFixed(2).replaceAll('.', ',') : '';
       _notesController.text = a.notes ?? '';
       _type = a.type;
-      _rateType = a.rateType ?? 'CDI';
+      final allowed = _rateTypesFor(a.type);
+      final index = a.rateIndex;
+      if (allowed.isNotEmpty) {
+        _rateType = index != null && allowed.contains(index) ? index : allowed.first;
+      }
+      if (a.type == AssetType.fixedIncome && _fixedIncomeProducts.contains(a.category)) {
+        _product = a.category;
+      }
+      _dueDate = a.dueDate != null ? DateTime.tryParse(a.dueDate!)?.toLocal() : null;
     }
   }
 
@@ -90,9 +148,16 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
     final value = CurrencyInputFormatter.parse(_valueController.text);
     final invested = CurrencyInputFormatter.parse(_investedController.text);
     final rateText = _rateController.text.trim();
-    final rate = rateText.isNotEmpty
+    final rate = _needsRateValue && rateText.isNotEmpty
         ? double.tryParse(rateText.replaceAll(',', '.'))
         : null;
+    final rateType = _hasRate ? _rateType.jsonValue : null;
+    final category = _isFixedIncome ? _product : _categoryController.text.trim();
+    // Meio-dia UTC para o dia não mudar com o fuso.
+    final dueDate = _isFixedIncome && _dueDate != null
+        ? DateTime.utc(_dueDate!.year, _dueDate!.month, _dueDate!.day, 12).toIso8601String()
+        : null;
+    final ticker = _isVariableIncome ? _optional(_tickerController) : null;
     final messenger = ScaffoldMessenger.of(context);
 
     final bool success;
@@ -101,26 +166,28 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
         id: widget.asset!.id,
         name: _nameController.text.trim(),
         type: _type.jsonValue,
-        category: _categoryController.text.trim(),
+        category: category,
         value: value,
         investedValue: invested,
         rate: rate,
-        rateType: rate != null ? _rateType : null,
+        rateType: rateType,
         institution: _optional(_institutionController),
-        ticker: _optional(_tickerController),
+        dueDate: dueDate,
+        ticker: ticker,
         notes: _optional(_notesController),
       );
     } else {
       success = await controller.createAsset(
         name: _nameController.text.trim(),
         type: _type.jsonValue,
-        category: _categoryController.text.trim(),
+        category: category,
         value: value,
         investedValue: invested,
         rate: rate,
-        rateType: rate != null ? _rateType : null,
+        rateType: rateType,
         institution: _optional(_institutionController),
-        ticker: _optional(_tickerController),
+        dueDate: dueDate,
+        ticker: ticker,
         notes: _optional(_notesController),
       );
     }
@@ -144,9 +211,32 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
   String? _required(String? value, String message) =>
       (value == null || value.trim().isEmpty) ? message : null;
 
+  String? _validateRate(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Informe a taxa';
+    final rate = double.tryParse(text.replaceAll(',', '.'));
+    if (rate == null || rate <= 0) return 'Taxa inválida';
+    return null;
+  }
+
+  String? get _rateHelper {
+    switch (_rateType) {
+      case RateType.cdi:
+        return 'Ex.: 110 para um CDB que paga 110% do CDI';
+      case RateType.ipca:
+        return 'Ex.: 6 para IPCA + 6% ao ano';
+      case RateType.igpm:
+        return 'Ex.: 5 para IGP-M + 5% ao ano';
+      case RateType.selic:
+        return 'Tesouro Selic costuma ser 100';
+      default:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final rateItems = [..._rateTypes, if (!_rateTypes.contains(_rateType)) _rateType];
+    final rateTypes = _rateTypesFor(_type);
 
     return LemeSheet(
       title: _isEdit ? 'Editar ativo' : 'Novo ativo',
@@ -164,7 +254,7 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
               label: 'Tipo',
               child: LemeSegmented<AssetType>(
                 selected: _type,
-                onChanged: (value) => setState(() => _type = value),
+                onChanged: _onTypeChanged,
                 segments: [
                   for (final t in AssetType.values) LemeSegment(t, t.displayName),
                 ],
@@ -179,13 +269,25 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
               validator: (v) => _required(v, 'Nome é obrigatório'),
             ),
             const SizedBox(height: 18),
-            LemeTextField(
-              label: 'Categoria',
-              controller: _categoryController,
-              hint: 'Ex.: Tesouro Direto',
-              textCapitalization: TextCapitalization.sentences,
-              validator: (v) => _required(v, 'Categoria é obrigatória'),
-            ),
+            if (_isFixedIncome)
+              LemeDropdownField<String>(
+                label: 'Produto',
+                value: _product,
+                items: [
+                  for (final p in _fixedIncomeProducts) DropdownMenuItem(value: p, child: Text(p)),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _product = value);
+                },
+              )
+            else
+              LemeTextField(
+                label: 'Categoria',
+                controller: _categoryController,
+                hint: _isVariableIncome ? 'Ex.: Ações, FIIs' : 'Ex.: Caixinha, Poupança',
+                textCapitalization: TextCapitalization.sentences,
+                validator: (v) => _required(v, 'Categoria é obrigatória'),
+              ),
             const SizedBox(height: 18),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,49 +322,78 @@ class _AssetFormSheetState extends State<AssetFormSheet> {
                     textCapitalization: TextCapitalization.words,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: LemeTextField(
-                    label: 'Ticker',
-                    controller: _tickerController,
-                    hint: 'Ex.: ITSA4',
-                    textCapitalization: TextCapitalization.characters,
+                if (_isVariableIncome) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: LemeTextField(
+                      label: 'Ticker',
+                      controller: _tickerController,
+                      hint: 'Ex.: ITSA4',
+                      textCapitalization: TextCapitalization.characters,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 18),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: LemeTextField(
-                    label: 'Taxa',
-                    controller: _rateController,
-                    hint: '0,00',
-                    suffixText: '%',
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            if (rateTypes.isNotEmpty) ...[
+              LemeDropdownField<RateType>(
+                key: ValueKey(_type),
+                label: 'Rentabilidade',
+                value: _rateType,
+                items: [
+                  for (final t in rateTypes) DropdownMenuItem(value: t, child: Text(t.displayName)),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _rateType = value);
+                },
+              ),
+              const SizedBox(height: 18),
+            ],
+            if (_needsRateValue) ...[
+              LemeTextField(
+                key: ValueKey(_rateType),
+                label: _rateType.rateLabel,
+                controller: _rateController,
+                hint: _rateType.rateHint,
+                suffixText: _rateType.rateSuffix,
+                helper: _rateHelper,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                validator: _validateRate,
+              ),
+              const SizedBox(height: 18),
+            ],
+            if (_rateType == RateType.poupanca && _hasRate) ...[
+              const Text(
+                'Rende 0,5% ao mês quando a Selic está acima de 8,5% ao ano; '
+                'abaixo disso, 70% da Selic.',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: 18),
+            ],
+            if (_isFixedIncome) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: LemeDateField(
+                      label: 'Vencimento',
+                      text: _dueDate != null ? formatDate(_dueDate!) : 'Sem vencimento',
+                      helper: 'A projeção para no vencimento',
+                      onTap: _selectDueDate,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 3,
-                  child: LemeDropdownField<String>(
-                    label: 'Indexador',
-                    value: _rateType,
-                    items: [
-                      for (final t in rateItems) DropdownMenuItem(value: t, child: Text(t)),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _rateType = value);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
+                  if (_dueDate != null)
+                    IconButton(
+                      tooltip: 'Remover vencimento',
+                      onPressed: () => setState(() => _dueDate = null),
+                      icon: const Icon(Icons.close_rounded, color: AppColors.cinza, size: 20),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
             LemeTextField(
               label: 'Notas',
               controller: _notesController,
