@@ -83,12 +83,13 @@ class AssetRemoteDataSource {
     if (category != null) data['category'] = category;
     if (value != null) data['value'] = value;
     if (investedValue != null) data['investedValue'] = investedValue;
-    if (rate != null) data['rate'] = rate;
-    if (rateType != null) data['rateType'] = rateType;
-    if (institution != null) data['institution'] = institution;
-    if (dueDate != null) data['dueDate'] = dueDate;
-    if (ticker != null) data['ticker'] = ticker;
-    if (notes != null) data['notes'] = notes;
+    // Campos opcionais vão sempre, com null para limpar o valor salvo.
+    data['rate'] = rate;
+    data['rateType'] = rateType;
+    data['institution'] = institution;
+    data['dueDate'] = dueDate;
+    data['ticker'] = ticker;
+    data['notes'] = notes;
 
     final response = await _dio.put('/assets/$id', data: data);
     return AssetModel.fromJson(response.data as Map<String, dynamic>);
