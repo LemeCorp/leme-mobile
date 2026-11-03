@@ -5,10 +5,14 @@ import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
+import '../../../plans/domain/entities/plan_gate.dart';
+import '../../../plans/presentation/controllers/plan_access_controller.dart';
+import '../../../plans/presentation/plan_access.dart';
 import '../controllers/reports_controller.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/categories_card.dart';
 import '../widgets/fixed_vs_variable_card.dart';
+import '../widgets/locked_report_card.dart';
 import '../widgets/monthly_trend_card.dart';
 import '../widgets/payment_methods_card.dart';
 import '../widgets/salary_cycle_history_card.dart';
@@ -23,20 +27,25 @@ class ReportsPage extends StatefulWidget {
 
 class _ReportsPageState extends State<ReportsPage> {
   final _controller = GetIt.instance<ReportsController>();
+  final _planAccess = GetIt.instance<PlanAccessController>();
   int _selectedYear = DateTime.now().year;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onStateChanged);
+    _planAccess.addListener(_onStateChanged);
     _controller.loadData(year: _selectedYear);
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onStateChanged);
+    _planAccess.removeListener(_onStateChanged);
     super.dispose();
   }
+
+  bool get _reportsLocked => !_planAccess.canUse(PlanGate.basicReports);
 
   void _onStateChanged() {
     if (mounted) setState(() {});
@@ -47,7 +56,9 @@ class _ReportsPageState extends State<ReportsPage> {
     _controller.loadData(year: _selectedYear);
   }
 
-  void _onOpenAi() {
+  Future<void> _onOpenAi() async {
+    if (!await ensurePlanAccess(context, PlanGate.aiInsights)) return;
+    if (!mounted) return;
     showLemeSheet<void>(context, builder: (_) => const AiChatSheet());
   }
 
@@ -63,7 +74,7 @@ class _ReportsPageState extends State<ReportsPage> {
               child: LemePageHeader(
                 title: 'Relatórios',
                 actions: [
-                  _buildYearSwitcher(),
+                  if (!_reportsLocked) _buildYearSwitcher(),
                   LemeOutlineIconButton(
                     icon: Icons.auto_awesome_outlined,
                     tooltip: 'Timão, assistente financeiro',
@@ -116,6 +127,8 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Widget _buildBody() {
+    if (_reportsLocked) return _buildLocked();
+
     if (_controller.status == ReportsStatus.loading) {
       return const ShimmerLoading(
         child: SkeletonCardList(headerHeight: 270, itemHeight: 130, count: 2),
@@ -153,7 +166,15 @@ class _ReportsPageState extends State<ReportsPage> {
       if (categories.isNotEmpty) CategoriesCard(data: categories, caption: monthLabel),
       if (payments.isNotEmpty) PaymentMethodsCard(data: payments, caption: monthLabel),
       if (topExpenses.isNotEmpty) TopExpensesCard(data: topExpenses, caption: monthLabel),
-      if (cycles.isNotEmpty) SalaryCycleHistoryCard(cycles: cycles),
+      if (cycles.isNotEmpty)
+        _planAccess.canUse(PlanGate.advancedReports)
+            ? SalaryCycleHistoryCard(cycles: cycles)
+            : const LockedReportCard(
+                title: 'Ciclos salariais',
+                description: 'Veja como fechou cada ciclo de salário: renda, '
+                    'quanto ficou comprometido e quanto sobrou.',
+                gate: PlanGate.advancedReports,
+              ),
     ];
 
     if (sections.isEmpty) {
@@ -175,6 +196,25 @@ class _ReportsPageState extends State<ReportsPage> {
         itemCount: sections.length,
         separatorBuilder: (_, _) => const SizedBox(height: 16),
         itemBuilder: (_, index) => sections[index],
+      ),
+    );
+  }
+
+  Widget _buildLocked() {
+    final required = _planAccess.cheapestPlanUnlocking(PlanGate.basicReports);
+    return Center(
+      child: SingleChildScrollView(
+        child: LemeEmptyState(
+          icon: Icons.lock_outline_rounded,
+          title: required == null
+              ? 'Relatórios fora do seu plano'
+              : 'Relatórios no plano ${required.name}',
+          message: 'Compare os meses do ano e veja para onde vai o seu '
+              'dinheiro por categoria e forma de pagamento.',
+          actionLabel: 'Ver planos',
+          actionIcon: Icons.workspace_premium_outlined,
+          onAction: () => openPlansPage(context),
+        ),
       ),
     );
   }
