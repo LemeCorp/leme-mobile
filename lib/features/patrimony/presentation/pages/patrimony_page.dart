@@ -10,6 +10,7 @@ import '../../../../core/widgets/shimmer_loading.dart';
 import '../../domain/entities/asset.dart';
 import '../../domain/entities/asset_projection.dart';
 import '../../domain/entities/portfolio_summary.dart';
+import '../../domain/entities/rate_type.dart';
 import '../controllers/asset_controller.dart';
 import '../widgets/asset_card.dart';
 import '../widgets/asset_form_sheet.dart';
@@ -104,11 +105,12 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
       title: asset.name,
       subtitle: '${formatMoney(asset.value)} · ${asset.type.displayName}',
       actions: [
-        LemeSheetAction(
-          icon: Icons.insights_rounded,
-          label: 'Ver projeção de 12 meses',
-          onTap: () => _onShowProjection(asset),
-        ),
+        if (asset.hasProjection)
+          LemeSheetAction(
+            icon: Icons.insights_rounded,
+            label: 'Ver projeção de 12 meses',
+            onTap: () => _onShowProjection(asset),
+          ),
         LemeSheetAction(
           icon: Icons.edit_outlined,
           label: 'Editar ativo',
@@ -215,7 +217,9 @@ class _PatrimonyPageState extends State<PatrimonyPage> {
           for (final asset in assets) ...[
             AssetCard(
               asset: asset,
-              onTap: _isLoadingProjection ? null : () => _onShowProjection(asset),
+              onTap: _isLoadingProjection || !asset.hasProjection
+                  ? null
+                  : () => _onShowProjection(asset),
               onOptions: () => _showActions(asset),
             ),
             const SizedBox(height: 10),
@@ -328,6 +332,25 @@ class _ProjectionSheet extends StatelessWidget {
 
   const _ProjectionSheet({required this.asset});
 
+  /// "110% do CDI · CDI hoje em 14,90% a.a. · Vence em 10/05/2028".
+  String _rateSummary(AssetProjection projection) {
+    final rateType = projection.rateType;
+    final index = projection.indexRate;
+    final indexName = switch (rateType) {
+      RateType.cdi => 'CDI',
+      RateType.selic || RateType.poupanca => 'Selic',
+      RateType.ipca => 'IPCA 12 meses',
+      RateType.igpm => 'IGP-M 12 meses',
+      _ => null,
+    };
+    return [
+      if (rateType != null) rateType.describe(projection.rate),
+      if (indexName != null && index != null)
+        '$indexName hoje em ${formatPercent(index, decimals: 2)} a.a.',
+      if (projection.maturityDate != null) 'Vence em ${formatDate(projection.maturityDate!)}',
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final projection = GetIt.instance<AssetController>().projection;
@@ -365,33 +388,44 @@ class _ProjectionSheet extends StatelessWidget {
                       if (values.isNotEmpty)
                         Expanded(
                           child: LemeStat(
-                            label: 'Em 12 meses',
+                            label: projection.endsAtMaturity
+                                ? 'No vencimento'
+                                : 'Em ${values.length} meses',
                             value: formatMoney(values.last.value),
                             valueColor: AppColors.success,
                           ),
                         ),
-                      if (projection.rate != null)
+                      if (projection.effectiveAnnualRate != null)
                         Expanded(
                           child: LemeStat(
-                            label: 'Taxa',
-                            value: '${formatPercent(projection.rate!, decimals: 2)} '
-                                '${projection.rateType ?? ''}'.trim(),
+                            label: 'Taxa efetiva',
+                            value: '${formatPercent(projection.effectiveAnnualRate!, decimals: 2)} a.a.',
                           ),
                         ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  Text(_rateSummary(projection), style: AppTextStyles.caption),
+                  if (values.isEmpty) ...[
+                    const SizedBox(height: 20),
+                    const Text(
+                      'O ativo já venceu, não há meses para projetar.',
+                      style: AppTextStyles.body,
+                    ),
+                  ],
                   const SizedBox(height: 20),
-                  LemeGroup(
-                    children: [
-                      for (final pv in values)
-                        _ProjectionRow(
-                          month: pv.month,
-                          value: pv.value,
-                          minValue: minValue,
-                          maxValue: maxValue,
-                        ),
-                    ],
-                  ),
+                  if (values.isNotEmpty)
+                    LemeGroup(
+                      children: [
+                        for (final pv in values)
+                          _ProjectionRow(
+                            date: pv.date,
+                            value: pv.value,
+                            minValue: minValue,
+                            maxValue: maxValue,
+                          ),
+                      ],
+                    ),
                 ],
               ),
       ),
@@ -400,13 +434,13 @@ class _ProjectionSheet extends StatelessWidget {
 }
 
 class _ProjectionRow extends StatelessWidget {
-  final int month;
+  final DateTime date;
   final double value;
   final double minValue;
   final double maxValue;
 
   const _ProjectionRow({
-    required this.month,
+    required this.date,
     required this.value,
     required this.minValue,
     required this.maxValue,
@@ -416,7 +450,8 @@ class _ProjectionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final range = maxValue - minValue;
     final factor = range <= 0 ? 1.0 : 0.12 + ((value - minValue) / range) * 0.88;
-    final label = monthShortNames[(month - 1) % 12];
+    final name = monthShortNames[date.month - 1];
+    final year = (date.year % 100).toString().padLeft(2, '0');
 
     return MergeSemantics(
       child: Padding(
@@ -424,9 +459,9 @@ class _ProjectionRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 36,
+              width: 52,
               child: Text(
-                '${label[0].toUpperCase()}${label.substring(1)}',
+                '${name[0].toUpperCase()}${name.substring(1)}/$year',
                 style: const TextStyle(color: AppColors.cinza, fontSize: 13),
               ),
             ),
