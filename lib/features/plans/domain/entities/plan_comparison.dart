@@ -4,11 +4,7 @@ import 'plan_feature.dart';
 bool _offers(Plan plan, PlanFeature feature) =>
     plan.features.any((f) => f.code == feature.code && f.included);
 
-int? _cardLimit(Plan plan) {
-  final feature = plan.getFeature(PlanFeatureCode.maxCards);
-  if (feature == null || !feature.included) return 0;
-  return feature.limit;
-}
+int? _cardLimit(Plan plan) => plan.limitOf(PlanFeatureCode.maxCards);
 
 /// Recursos que [to] libera em relação a [from] ("Liberado agora").
 List<String> planGains(Plan from, Plan to) {

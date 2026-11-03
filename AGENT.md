@@ -68,6 +68,14 @@ lib/features/<feature_name>/
 
 ---
 
+## Travas de plano
+
+Recursos que dependem do plano do usuário passam por `PlanGate` e
+`ensurePlanAccess`/`ensurePlanLimit`. Antes de mudar travas, planos ou features,
+leia e siga [`docs/travas-de-plano.md`](docs/travas-de-plano.md).
+
+---
+
 ## Documentação da API
 
 Consulte a documentação atualizada da API via OpenAPI/Swagger sempre que for implementar uma nova feature:

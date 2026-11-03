@@ -7,7 +7,8 @@ import '../../../../core/utils/color_utils.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../domain/entities/card.dart';
-import '../../../plans/presentation/widgets/plan_limit_sheet.dart';
+import '../../../plans/domain/entities/plan_feature.dart';
+import '../../../plans/presentation/plan_access.dart';
 import '../controllers/cards_controller.dart';
 import '../widgets/card_form_sheet.dart';
 import '../widgets/card_options.dart';
@@ -43,18 +44,15 @@ class _CardsPageState extends State<CardsPage> {
 
   Future<void> _openForm([CreditCard? card]) async {
     if (card == null) {
-      final plan = await _controller.planAtCardLimit();
-      if (!mounted) return;
-      if (plan != null) {
-        await showPlanLimitSheet(
-          context,
-          planName: plan.name,
-          message: 'No plano ${plan.name} você cadastra até '
-              '${plan.maxCardsLimit} cartões. Assine um plano para adicionar '
-              'mais e liberar outros recursos.',
-        );
-        return;
-      }
+      final allowed = await ensurePlanLimit(
+        context,
+        PlanFeatureCode.maxCards,
+        used: _controller.cards.length,
+        message: (plan, limit) => 'No plano ${plan.name} você cadastra até '
+            '$limit ${limit == 1 ? 'cartão' : 'cartões'}. Assine um plano '
+            'para adicionar mais e liberar outros recursos.',
+      );
+      if (!allowed || !mounted) return;
     }
     await showLemeSheet<bool>(
       context,

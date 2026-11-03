@@ -1,13 +1,18 @@
 import 'package:equatable/equatable.dart';
 
+import 'rate_type.dart';
+
 class ProjectedValue extends Equatable {
   final int month;
+
+  /// Primeiro dia do mês de referência.
+  final DateTime date;
   final double value;
 
-  const ProjectedValue({required this.month, required this.value});
+  const ProjectedValue({required this.month, required this.date, required this.value});
 
   @override
-  List<Object?> get props => [month, value];
+  List<Object?> get props => [month, date, value];
 }
 
 class AssetProjection extends Equatable {
@@ -15,7 +20,11 @@ class AssetProjection extends Equatable {
   final String assetName;
   final double currentValue;
   final double? rate;
-  final String? rateType;
+  final RateType? rateType;
+  final double? indexRate;
+  final double? effectiveAnnualRate;
+  final DateTime? maturityDate;
+  final bool endsAtMaturity;
   final List<ProjectedValue> projectedValues;
 
   const AssetProjection({
@@ -24,6 +33,10 @@ class AssetProjection extends Equatable {
     required this.currentValue,
     this.rate,
     this.rateType,
+    this.indexRate,
+    this.effectiveAnnualRate,
+    this.maturityDate,
+    this.endsAtMaturity = false,
     required this.projectedValues,
   });
 
@@ -34,6 +47,10 @@ class AssetProjection extends Equatable {
         currentValue,
         rate,
         rateType,
+        indexRate,
+        effectiveAnnualRate,
+        maturityDate,
+        endsAtMaturity,
         projectedValues,
       ];
 }
