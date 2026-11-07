@@ -160,7 +160,9 @@ class _FixedExpensesPageState extends State<FixedExpensesPage> {
     return LemeRefreshIndicator(
       onRefresh: _controller.loadFixedExpenses,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        // Inclui a navegação flutuante de vidro (iOS).
+        padding: EdgeInsets.fromLTRB(
+            20, 0, 20, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           _TotalCard(
             total: total,
@@ -349,7 +351,7 @@ class _FixedExpenseTile extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.elevado,
+                  color: LiquidGlass.adapt(AppColors.elevado),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(

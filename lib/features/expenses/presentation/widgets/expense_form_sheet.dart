@@ -406,9 +406,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.background,
+            color: LiquidGlass.adapt(AppColors.background),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.linha),
+            border: Border.all(color: LiquidGlass.adapt(AppColors.linha)),
           ),
           child: const Text(
             'Nenhum cartão ativo. Cadastre um na aba Cartões.',

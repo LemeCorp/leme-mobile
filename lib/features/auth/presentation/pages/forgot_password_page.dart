@@ -109,7 +109,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             if (!didPop) _controller.back();
           },
           child: Scaffold(
-            backgroundColor: AppColors.background,
             appBar: AppBar(
               title: const Text('Redefinir senha'),
               automaticallyImplyLeading: step != ForgotPasswordStep.done,

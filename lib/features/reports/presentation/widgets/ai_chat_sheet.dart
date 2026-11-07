@@ -164,7 +164,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
               fixedSize: const Size(48, 48),
               backgroundColor: AppColors.marfim,
               foregroundColor: AppColors.background,
-              disabledBackgroundColor: AppColors.linha,
+              disabledBackgroundColor: LiquidGlass.adapt(AppColors.linha),
               disabledForegroundColor: AppColors.cinza,
             ),
             icon: const Icon(Icons.arrow_upward_rounded),
@@ -204,7 +204,9 @@ class _ChatBubble extends StatelessWidget {
           maxWidth: MediaQuery.sizeOf(context).width * 0.8,
         ),
         decoration: BoxDecoration(
-          color: message.isUser ? AppColors.marfim : AppColors.background,
+          color: message.isUser
+              ? AppColors.marfim
+              : LiquidGlass.adapt(AppColors.background),
           border: message.isError
               ? Border.all(color: AppColors.error.withValues(alpha: 0.5))
               : null,
@@ -253,18 +255,18 @@ class _ChatBubble extends StatelessWidget {
                   ),
                   em: const TextStyle(fontStyle: FontStyle.italic),
                   a: const TextStyle(color: AppColors.lataoClaro),
-                  code: const TextStyle(
+                  code: TextStyle(
                     color: AppColors.lataoClaro,
                     fontSize: 13,
                     fontFamily: 'monospace',
-                    backgroundColor: AppColors.elevado,
+                    backgroundColor: LiquidGlass.adapt(AppColors.elevado),
                   ),
                   codeblockDecoration: BoxDecoration(
-                    color: AppColors.elevado,
+                    color: LiquidGlass.adapt(AppColors.elevado),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   blockquoteDecoration: BoxDecoration(
-                    color: AppColors.elevado,
+                    color: LiquidGlass.adapt(AppColors.elevado),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   listBullet: const TextStyle(color: AppColors.lataoClaro),

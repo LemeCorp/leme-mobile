@@ -49,10 +49,10 @@ class _ShimmerLoadingState extends State<ShimmerLoading>
               final s1 = (dx / w).clamp(0.0, 1.0);
               final s2 = ((dx + 120) / w).clamp(0.0, 1.0);
               return LinearGradient(
-                colors: const [
-                  AppColors.superficie,
-                  AppColors.elevado,
-                  AppColors.superficie,
+                colors: [
+                  LiquidGlass.adapt(AppColors.superficie),
+                  LiquidGlass.adapt(AppColors.elevado),
+                  LiquidGlass.adapt(AppColors.superficie),
                 ],
                 stops: [s0, s1, s2],
               ).createShader(bounds);
