@@ -5,6 +5,7 @@ export 'leme_indicators.dart';
 export 'leme_inputs.dart';
 export 'leme_list_tile.dart';
 export 'leme_motion.dart';
+export 'leme_pie_chart.dart';
 export 'leme_refresh.dart';
 export 'leme_sheet.dart';
 export 'leme_surface.dart';
