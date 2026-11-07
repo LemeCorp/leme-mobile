@@ -5,6 +5,9 @@ import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/register_page.dart';
 import '../features/auth/presentation/pages/splash_page.dart';
 import '../features/home/presentation/pages/home_page.dart';
+import '../features/budget/domain/entities/budget_overview.dart';
+import '../features/budget/presentation/pages/budget_editor_page.dart';
+import '../features/budget/presentation/pages/budget_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
 import '../features/settings/presentation/pages/profile_page.dart';
 import '../features/settings/presentation/pages/change_password_page.dart';
@@ -43,6 +46,11 @@ class AppPages {
         AppRoutes.changePassword: (_) => const ChangePasswordPage(),
         AppRoutes.patrimony: (_) => const PatrimonyPage(),
         AppRoutes.loans: (_) => const LoansPage(),
+        AppRoutes.budget: (_) => const BudgetPage(),
+        AppRoutes.budgetEditor: (context) => BudgetEditorPage(
+              overview:
+                  ModalRoute.of(context)!.settings.arguments! as BudgetOverview,
+            ),
         AppRoutes.plans: (_) => const PlansPage(),
         AppRoutes.checkoutHolder: (_) => const CheckoutHolderPage(),
         AppRoutes.checkoutCard: (_) => const CheckoutCardPage(),

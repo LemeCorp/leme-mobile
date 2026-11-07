@@ -25,7 +25,7 @@ enum PlanGate {
     [PlanFeatureCode.advancedReports],
   ),
 
-  /// Timão, o assistente com IA dos relatórios.
+  /// Timão, o assistente com IA dos relatórios, e a sugestão do planejamento.
   aiInsights(
     'Inteligência Financeira com IA',
     [PlanFeatureCode.aiInsights],

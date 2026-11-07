@@ -63,7 +63,7 @@ ADM (leme-adm) ─▶ finance-app-ws ─▶ GET /plans           catálogo: plan
 | Trava | App | Backend |
 |---|---|---|
 | `MAX_CARDS` | `ensurePlanLimit` | `card.service.ts` → `403 PLAN_LIMIT_REACHED` |
-| Demais travas | Sim | **Não.** Relatórios, IA (`POST /ai/generate`) e patrimônio não conferem o plano |
+| Demais travas | Sim | **Não.** Relatórios, IA (`POST /ai/generate` e `POST /users/:id/budget/suggestion`) e patrimônio não conferem o plano. A sugestão do planejamento só tem o limite de 10 usos por ciclo (`429 AI_LIMIT_REACHED`) |
 
 As travas que só existem no app podem ser contornadas por quem chamar a API
 direto. Para fechar de verdade, replique a regra no `finance-app-ws` com
@@ -79,7 +79,7 @@ Registro: [`plan_gate.dart`](../lib/features/plans/domain/entities/plan_gate.dar
 | `PlanGate.manualExpenses` | `MANUAL_EXPENSES` | `home_page.dart` `_onAddExpense` (+ do início); `fixed_expenses_page.dart` `_onAdd` | Convite ao tocar no + |
 | `PlanGate.basicReports` | `BASIC_REPORTS` **ou** `ADVANCED_REPORTS` | `reports_page.dart` `_buildBody` | A aba mostra o estado bloqueado com "Ver planos" e esconde o seletor de ano |
 | `PlanGate.advancedReports` | `ADVANCED_REPORTS` | `reports_page.dart`, card "Ciclos salariais" | `LockedReportCard` com selo do plano; o toque abre o convite |
-| `PlanGate.aiInsights` | `AI_INSIGHTS` | `reports_page.dart` `_onOpenAi` (Timão) | Convite ao tocar no botão do Timão |
+| `PlanGate.aiInsights` | `AI_INSIGHTS` | `reports_page.dart` `_onOpenAi` (Timão); `budget_editor_page.dart` `_onSuggest` ("Sugerir com IA") | Convite ao tocar no botão do Timão; selo com o plano em "Sugerir com IA", e o toque abre o convite. O planejamento manual fica livre em todos os planos |
 | `PlanGate.patrimony` | `PATRIMONY_TRACKING` | `settings_page.dart` `_openPatrimony` | Selo com o plano no item; o toque abre o convite |
 | Limite de cartões | `MAX_CARDS.limit` | `cards_page.dart` `_openForm` | Convite "Você chegou ao limite do X" |
 
