@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'liquid_glass.dart';
+
+export 'liquid_glass.dart';
+
 /// Paleta Leme — tema escuro (design "Leme — Marca e telas").
 class AppColors {
   AppColors._();
@@ -132,10 +136,11 @@ class AppTheme {
   static InputDecorationThemeData inputTheme({
     required Color fill,
     required double radius,
+    Color borderColor = AppColors.linha,
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius),
-      borderSide: const BorderSide(color: AppColors.linha, width: 1),
+      borderSide: BorderSide(color: borderColor, width: 1),
     );
     return InputDecorationThemeData(
       filled: true,
@@ -380,6 +385,107 @@ class AppTheme {
         bodyLarge: TextStyle(color: AppColors.marfim),
         bodyMedium: TextStyle(color: AppColors.cinza),
         labelLarge: TextStyle(color: AppColors.marfim),
+      ),
+    );
+  }
+
+  /// Variante Liquid Glass (iOS): telas transparentes sobre o fundo ambiente,
+  /// campos e menus translúcidos, botões em cápsula e cantos contínuos. Os
+  /// painéis de vidro em si ficam em `LemeGlass`.
+  static ThemeData get glass {
+    final base = dark;
+    const capsule = StadiumBorder();
+    const rim = BorderSide(color: LiquidGlass.stroke);
+    RoundedSuperellipseBorder rounded(double radius, {BorderSide side = BorderSide.none}) =>
+        RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: side,
+        );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: LiquidGlass.menu,
+      colorScheme: base.colorScheme.copyWith(
+        outline: LiquidGlass.stroke,
+        outlineVariant: LiquidGlass.divider,
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {TargetPlatform.iOS: LiquidGlassPageTransitionsBuilder()},
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: Colors.transparent,
+      ),
+      cardTheme: base.cardTheme.copyWith(color: LiquidGlass.fill),
+      dividerTheme: base.dividerTheme.copyWith(color: LiquidGlass.divider),
+      inputDecorationTheme: inputTheme(
+        fill: LiquidGlass.fill,
+        radius: 12,
+        borderColor: LiquidGlass.stroke,
+      ),
+      dialogTheme: base.dialogTheme.copyWith(
+        backgroundColor: LiquidGlass.menu,
+        barrierColor: LiquidGlass.scrim,
+        shape: rounded(24, side: rim),
+      ),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        backgroundColor: Colors.transparent,
+        modalBarrierColor: LiquidGlass.scrim,
+        elevation: 0,
+        constraints: const BoxConstraints(maxWidth: 600),
+      ),
+      snackBarTheme: base.snackBarTheme.copyWith(
+        backgroundColor: Colors.transparent,
+        shape: rounded(16),
+      ),
+      popupMenuTheme: base.popupMenuTheme.copyWith(
+        color: LiquidGlass.menu,
+        shape: rounded(14, side: rim),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: ShapeDecoration(
+          color: LiquidGlass.menu,
+          shape: rounded(8, side: rim),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.marfim,
+          fontSize: 12,
+        ),
+      ),
+      scrollbarTheme: const ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(LiquidGlass.handle),
+        thickness: WidgetStatePropertyAll(6),
+        radius: Radius.circular(8),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.marfim,
+          disabledBackgroundColor: LiquidGlass.fillStrong,
+          shape: capsule,
+        ).merge(base.elevatedButtonTheme.style),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: LiquidGlass.fill,
+          side: const BorderSide(color: LiquidGlass.handle, width: 0.8),
+          shape: capsule,
+        ).merge(base.outlinedButtonTheme.style),
+      ),
+      switchTheme: base.switchTheme.copyWith(
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.lataoClaro
+              : LiquidGlass.fillStrong,
+        ),
+      ),
+      progressIndicatorTheme: base.progressIndicatorTheme.copyWith(
+        linearTrackColor: LiquidGlass.stroke,
+      ),
+      datePickerTheme: base.datePickerTheme.copyWith(
+        backgroundColor: LiquidGlass.menu,
+        headerBackgroundColor: Colors.transparent,
+        dividerColor: LiquidGlass.stroke,
+        shape: rounded(24, side: rim),
       ),
     );
   }

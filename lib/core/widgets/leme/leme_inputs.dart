@@ -259,7 +259,7 @@ class LemeDropdownField<T> extends StatelessWidget {
         onChanged: onChanged,
         validator: validator,
         isExpanded: true,
-        dropdownColor: AppColors.elevado,
+        dropdownColor: LiquidGlass.enabled ? LiquidGlass.menu : AppColors.elevado,
         borderRadius: BorderRadius.circular(14),
         menuMaxHeight: 360,
         icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.cinza),
@@ -319,7 +319,7 @@ class LemeDateField extends StatelessWidget {
             color: theme.fillColor ?? AppColors.superficie,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
-              side: const BorderSide(color: AppColors.linha),
+              side: BorderSide(color: LiquidGlass.adapt(AppColors.linha)),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -391,18 +391,29 @@ class LemeSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final itemHeight = compact ? 30.0 : 40.0;
     final itemRadius = compact ? 8.0 : 10.0;
+    // No iOS: trilha rebaixada e seleção em cápsula de vidro.
+    final glass = LiquidGlass.enabled;
 
     Widget item(LemeSegment<T> segment) {
       final isSelected = segment.value == selected;
+      final itemShape = glass
+          ? StadiumBorder(
+              side: isSelected
+                  ? const BorderSide(color: LiquidGlass.handle, width: 0.8)
+                  : BorderSide.none,
+            )
+          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(itemRadius));
       return Semantics(
         button: true,
         selected: isSelected,
         inMutuallyExclusiveGroup: true,
         child: Material(
-          color: isSelected ? AppColors.linha : Colors.transparent,
-          borderRadius: BorderRadius.circular(itemRadius),
+          color: isSelected
+              ? (glass ? LiquidGlass.fillStrong : AppColors.linha)
+              : Colors.transparent,
+          shape: itemShape,
           child: InkWell(
-            borderRadius: BorderRadius.circular(itemRadius),
+            customBorder: itemShape,
             onTap: () => onChanged(segment.value),
             child: Container(
               height: itemHeight,
@@ -463,10 +474,17 @@ class LemeSegmented<T> extends StatelessWidget {
       container: true,
       child: Container(
         padding: EdgeInsets.all(compact ? 3 : 4),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(compact ? 10 : 14),
-        ),
+        decoration: glass
+            ? ShapeDecoration(
+                color: LiquidGlass.adapt(background),
+                shape: const StadiumBorder(
+                  side: BorderSide(color: LiquidGlass.divider, width: 0.8),
+                ),
+              )
+            : BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(compact ? 10 : 14),
+              ),
         child: content,
       ),
     );
@@ -491,17 +509,23 @@ class LemeChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = selected ? AppColors.background : AppColors.textoSuave;
+    final glass = LiquidGlass.enabled;
+    final side = selected
+        ? BorderSide.none
+        : BorderSide(color: LiquidGlass.adapt(AppColors.linha));
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.marfim : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: selected
-              ? BorderSide.none
-              : const BorderSide(color: AppColors.linha),
-        ),
+        color: selected
+            ? AppColors.marfim
+            : (glass ? LiquidGlass.fill : Colors.transparent),
+        shape: glass
+            ? StadiumBorder(side: side)
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: side,
+              ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

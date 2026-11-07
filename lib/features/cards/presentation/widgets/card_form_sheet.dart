@@ -340,7 +340,7 @@ class _CardFormSheetState extends State<CardFormSheet> {
                       borderRadius: BorderRadius.circular(12),
                       side: entry.key == _icon
                           ? BorderSide.none
-                          : const BorderSide(color: AppColors.linha),
+                          : BorderSide(color: LiquidGlass.adapt(AppColors.linha)),
                     ),
                     child: InkWell(
                       onTap: () => setState(() => _icon = entry.key),

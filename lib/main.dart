@@ -53,7 +53,7 @@ class FinanceApp extends StatelessWidget {
     return MaterialApp(
       title: 'Leme',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
+      theme: LiquidGlass.enabled ? AppTheme.glass : AppTheme.dark,
       initialRoute: hasUpdate ? AppRoutes.updateAvailable : AppRoutes.splash,
       routes: AppPages.routes,
       navigatorObservers: [routeObserver],
