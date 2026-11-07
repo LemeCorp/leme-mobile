@@ -161,7 +161,6 @@ class _RegisterPageState extends State<RegisterPage> {
         if (!didPop) _previousStep();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
         body: CustomScrollView(
           slivers: [
             SliverPadding(

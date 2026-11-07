@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/usecases/check_auth_usecase.dart';
 import '../widgets/splash_emblem.dart';
@@ -40,7 +39,6 @@ class _SplashPageState extends State<SplashPage> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: AppColors.background,
       body: Center(child: SplashEmblem()),
     );
   }

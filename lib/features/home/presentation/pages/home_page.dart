@@ -158,8 +158,15 @@ class _HomePageState extends State<HomePage> with RouteAware {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(bottom: false, child: _buildBody()),
+      // No iOS o conteúdo rola por trás da navegação de vidro.
+      extendBody: LiquidGlass.enabled,
+      body: SafeArea(
+        bottom: false,
+        child: Builder(
+          builder: (bodyContext) =>
+              _buildBody(MediaQuery.paddingOf(bodyContext).bottom),
+        ),
+      ),
       bottomNavigationBar: HomeBottomNav(
         selectedIndex: _selectedIndex,
         onItemTapped: (index) => setState(() => _selectedIndex = index),
@@ -168,7 +175,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
     );
   }
 
-  Widget _buildBody() {
+  /// [bottomInset] é a altura da navegação flutuante (zero fora do iOS).
+  Widget _buildBody(double bottomInset) {
     switch (_selectedIndex) {
       case 1:
         return const CardsPage();
@@ -181,7 +189,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
       case 4:
         return const ReportsPage();
       default:
-        return _buildHomeContent();
+        return _buildHomeContent(bottomInset);
     }
   }
 
@@ -193,7 +201,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     );
   }
 
-  Widget _buildHomeContent() {
+  Widget _buildHomeContent(double bottomInset) {
     final hasData = _controller.summary != null || _controller.salaryCycle != null;
 
     if (_controller.status == HomeStatus.loading && !hasData) {
@@ -235,7 +243,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 32 + bottomInset),
             children: [
               _buildHeader(),
               const SizedBox(height: 20),
