@@ -134,6 +134,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: 'Parcelas e saldo devedor',
                     onTap: () => _open(AppRoutes.loans),
                   ),
+                  LemeListTile(
+                    icon: Icons.donut_small_outlined,
+                    title: 'Planejamento financeiro',
+                    subtitle: 'Divida seu valor livre por categoria',
+                    onTap: () => _open(AppRoutes.budget),
+                  ),
                 ],
               ),
               const SizedBox(height: 22),
