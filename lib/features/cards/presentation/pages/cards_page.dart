@@ -166,7 +166,9 @@ class _CardsPageState extends State<CardsPage> {
     return LemeRefreshIndicator(
       onRefresh: _controller.loadCards,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        // Inclui a navegação flutuante de vidro (iOS).
+        padding: EdgeInsets.fromLTRB(
+            20, 0, 20, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           LemeCard(
             radius: 24,

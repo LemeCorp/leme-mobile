@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import 'leme_buttons.dart';
+import 'leme_glass.dart';
 
 /// Estado vazio: ícone num quadrado, título, texto e ação opcional.
 class LemeEmptyState extends StatelessWidget {
@@ -32,10 +35,18 @@ class LemeEmptyState extends StatelessWidget {
           Container(
             width: 88,
             height: 88,
-            decoration: BoxDecoration(
-              color: AppColors.superficie,
-              borderRadius: BorderRadius.circular(28),
-            ),
+            decoration: LiquidGlass.enabled
+                ? const ShapeDecoration(
+                    color: LiquidGlass.fill,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(28)),
+                      side: BorderSide(color: LiquidGlass.stroke, width: 0.8),
+                    ),
+                  )
+                : BoxDecoration(
+                    color: AppColors.superficie,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
             alignment: Alignment.center,
             child: Icon(icon, size: 40, color: AppColors.lataoClaro),
           ),
@@ -104,22 +115,39 @@ void showLemeSnackBarOn(
   String message, {
   bool error = false,
 }) {
+  final content = Row(
+    children: [
+      Icon(
+        error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+        size: 20,
+        color: error ? AppColors.error : AppColors.success,
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Text(message)),
+    ],
+  );
+
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-              size: 20,
-              color: error ? AppColors.error : AppColors.success,
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(message)),
-          ],
-        ),
-      ),
+      LiquidGlass.enabled
+          // No iOS o aviso é uma cápsula de vidro flutuante.
+          ? SnackBar(
+              padding: EdgeInsets.zero,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              width: math.min(440, MediaQuery.sizeOf(messenger.context).width - 32),
+              content: LemeGlass.rounded(
+                radius: 16,
+                style: LemeGlassStyle.chrome,
+                shadow: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: content,
+                ),
+              ),
+            )
+          : SnackBar(content: content),
     );
 }
 
@@ -133,11 +161,8 @@ Future<bool> showLemeConfirmDialog(
 }) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
+    builder: (ctx) {
+      final actions = [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
           style: TextButton.styleFrom(foregroundColor: AppColors.textoSuave),
@@ -150,8 +175,72 @@ Future<bool> showLemeConfirmDialog(
           ),
           child: Text(confirmLabel),
         ),
-      ],
-    ),
+      ];
+
+      if (!LiquidGlass.enabled) {
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: actions,
+        );
+      }
+
+      // No iOS: painel de vidro flutuante no lugar do AlertDialog.
+      final theme = Theme.of(ctx).dialogTheme;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Semantics(
+              scopesRoute: true,
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: title,
+              child: LemeGlass.rounded(
+                radius: 24,
+                style: LemeGlassStyle.sheet,
+                shadow: true,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 16, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Semantics(
+                            header: true,
+                            child: Text(title, style: theme.titleTextStyle),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Text(message, style: theme.contentTextStyle),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            actions[0],
+                            const SizedBox(width: 8),
+                            actions[1],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
   return result ?? false;
 }

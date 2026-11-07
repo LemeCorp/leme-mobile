@@ -76,7 +76,6 @@ class _LoginPageState extends State<LoginPage> {
     final insets = MediaQuery.paddingOf(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: CustomScrollView(
         slivers: [
           SliverPadding(
