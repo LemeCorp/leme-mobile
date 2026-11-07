@@ -30,6 +30,19 @@ class AppColors {
   static const azul = Color(0xFF7FA7D9); // Série secundária
   static const realce = Color(0xFF8E8F88); // Barra de destaque neutra
 
+  /// Séries categóricas, para gráficos com várias partes. A ordem é o que
+  /// mantém fatias vizinhas distinguíveis para quem tem daltonismo: use na
+  /// sequência, sem pular nem reordenar. Validada sobre [superficie], de 2 a 6
+  /// fatias em círculo. Acima disso, agrupe o resto em [realce].
+  static const series = <Color>[
+    Color(0xFF3987E5), // Azul
+    Color(0xFFD95926), // Laranja
+    Color(0xFF199E70), // Água
+    Color(0xFFC98500), // Amarelo
+    Color(0xFFD55181), // Magenta
+    Color(0xFF008300), // Verde
+  ];
+
   // Semânticas
   static const success = Color(0xFF4CB97F); // Receita — entradas, positivo
   static const error = Color(0xFFE5705F); // Despesa — saídas, alerta
