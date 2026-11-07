@@ -192,7 +192,9 @@ class _ReportsPageState extends State<ReportsPage> {
     return LemeRefreshIndicator(
       onRefresh: () => _controller.loadData(year: _selectedYear),
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        // Inclui a navegação flutuante de vidro (iOS).
+        padding: EdgeInsets.fromLTRB(
+            20, 0, 20, 32 + MediaQuery.paddingOf(context).bottom),
         itemCount: sections.length,
         separatorBuilder: (_, _) => const SizedBox(height: 16),
         itemBuilder: (_, index) => sections[index],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'leme_glass.dart';
 
 /// Título grande das abas principais (Despesas fixas, Relatórios…).
 class LemePageHeader extends StatelessWidget {
@@ -122,7 +123,8 @@ class LemeOutlineIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = IconButton(
+    final glass = LiquidGlass.enabled;
+    Widget button = IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       icon: Icon(icon, size: 20),
@@ -130,12 +132,23 @@ class LemeOutlineIconButton extends StatelessWidget {
         fixedSize: const Size(44, 44),
         minimumSize: const Size(44, 44),
         foregroundColor: AppColors.marfim,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.linha),
-        ),
+        shape: glass
+            ? const CircleBorder()
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: AppColors.linha),
+              ),
       ),
     );
+
+    // No iOS: botão circular de vidro (o contorno vem da borda especular).
+    if (glass) {
+      button = LemeGlass(
+        shape: const CircleBorder(),
+        style: LemeGlassStyle.chrome,
+        child: button,
+      );
+    }
 
     if (!showBadge) return button;
 

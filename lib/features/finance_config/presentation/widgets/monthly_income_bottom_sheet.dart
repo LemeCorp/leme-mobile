@@ -179,7 +179,7 @@ class _MonthlyIncomeBottomSheetState extends State<MonthlyIncomeBottomSheet> {
       label: semanticLabel,
       excludeSemantics: true,
       child: Material(
-        color: AppColors.background,
+        color: LiquidGlass.adapt(AppColors.background),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,

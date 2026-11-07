@@ -55,9 +55,9 @@ class CardBrandBadge extends StatelessWidget {
       width: 44,
       height: 30,
       decoration: BoxDecoration(
-        color: AppColors.elevado,
+        color: LiquidGlass.adapt(AppColors.elevado),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.linha),
+        border: Border.all(color: LiquidGlass.adapt(AppColors.linha)),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -146,9 +146,9 @@ class CardPreview extends StatelessWidget {
         height: 168,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: AppColors.elevado,
+          color: LiquidGlass.adapt(AppColors.elevado),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.linha),
+          border: Border.all(color: LiquidGlass.adapt(AppColors.linha)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

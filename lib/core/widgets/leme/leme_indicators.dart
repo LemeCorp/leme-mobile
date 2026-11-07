@@ -27,7 +27,7 @@ class LemeProgressBar extends StatelessWidget {
         value: clamped,
         minHeight: height,
         color: color,
-        backgroundColor: trackColor,
+        backgroundColor: LiquidGlass.adapt(trackColor),
         borderRadius: BorderRadius.circular(height),
       ),
     );
@@ -55,7 +55,7 @@ class LemeSegmentBar extends StatelessWidget {
       return Container(
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.linha,
+          color: LiquidGlass.adapt(AppColors.linha),
           borderRadius: BorderRadius.circular(height),
         ),
       );
