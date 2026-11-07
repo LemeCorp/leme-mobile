@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
 import '../brand/leme_wheel.dart';
+import 'leme_glass.dart';
 
 enum _RefreshMode { idle, drag, refreshing, done }
 
@@ -200,6 +201,22 @@ class _LemeRefreshIndicatorState extends State<LemeRefreshIndicator>
   }
 
   Widget _buildBadge(double turns, {required bool refreshing}) {
+    if (LiquidGlass.enabled) {
+      return Semantics(
+        label: refreshing ? 'Atualizando' : null,
+        child: LemeGlass(
+          shape: const CircleBorder(),
+          style: LemeGlassStyle.chrome,
+          shadow: true,
+          child: SizedBox.square(
+            dimension: _badgeSize,
+            child: Center(
+              child: RepaintBoundary(child: LemeWheel(size: 24, turns: turns)),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       label: refreshing ? 'Atualizando' : null,
       child: Container(

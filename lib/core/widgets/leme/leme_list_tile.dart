@@ -99,7 +99,7 @@ class LemeSwipeBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: color,
+      color: LiquidGlass.adapt(color),
       alignment: alignment,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(

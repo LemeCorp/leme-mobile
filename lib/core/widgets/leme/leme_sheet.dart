@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'leme_glass.dart';
 import 'leme_surface.dart';
 
 /// Abre uma sheet do Leme ocupando só a altura necessária.
@@ -18,7 +21,8 @@ Future<T?> showLemeSheet<T>(
 }
 
 /// Estrutura das sheets: alça, título com botão de fechar, conteúdo rolável e
-/// rodapé fixo (botão principal). Campos internos usam fundo carvão.
+/// rodapé fixo (botão principal). Campos internos usam fundo carvão. No iOS
+/// a sheet flutua afastada das bordas, em vidro.
 class LemeSheet extends StatelessWidget {
   final String? title;
   final Widget child;
@@ -26,6 +30,8 @@ class LemeSheet extends StatelessWidget {
   final List<Widget> actions;
   final bool scrollable;
   final EdgeInsetsGeometry contentPadding;
+
+  static const _glassMargin = 10.0;
 
   const LemeSheet({
     super.key,
@@ -41,78 +47,103 @@ class LemeSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
-    final bottomSafe = keyboard > 0 ? 0.0 : media.padding.bottom;
+    final glass = LiquidGlass.enabled;
+    // A sheet de vidro flutua [_glassMargin] acima da borda: desconta essa
+    // margem da área do indicador de início.
+    final safe = keyboard > 0 ? 0.0 : media.padding.bottom;
+    final bottomSafe = glass ? math.max(0.0, safe - _glassMargin) : safe;
     final base = Theme.of(context);
 
     final body = Padding(padding: contentPadding, child: child);
 
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 10),
+        Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: LiquidGlass.adapt(AppColors.grafite),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        ),
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 10, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(title!, style: AppTextStyles.sheetTitle),
+                  ),
+                ),
+                ...actions,
+                IconButton(
+                  tooltip: 'Fechar',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.textoSuave,
+                    size: 22,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          const SizedBox(height: 12),
+        if (scrollable)
+          Flexible(child: SingleChildScrollView(child: body))
+        else
+          Flexible(child: body),
+        if (footer != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomSafe),
+            child: footer,
+          )
+        else
+          SizedBox(height: 12 + bottomSafe),
+      ],
+    );
+
+    final Widget surface;
+    if (glass) {
+      surface = LemeGlass.rounded(
+        radius: 28,
+        style: LemeGlassStyle.sheet,
+        shadow: true,
+        child: Material(type: MaterialType.transparency, child: column),
+      );
+    } else {
+      surface = Material(
+        color: AppColors.superficie,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: column,
+      );
+    }
+
     return Theme(
       data: base.copyWith(
         inputDecorationTheme: AppTheme.inputTheme(
-          fill: AppColors.background,
+          fill: LiquidGlass.adapt(AppColors.background),
           radius: 14,
+          borderColor: LiquidGlass.adapt(AppColors.linha),
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.only(bottom: keyboard),
-        child: Material(
-          color: AppColors.superficie,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.grafite,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              if (title != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 10, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(title!, style: AppTextStyles.sheetTitle),
-                        ),
-                      ),
-                      ...actions,
-                      IconButton(
-                        tooltip: 'Fechar',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.close_rounded,
-                            color: AppColors.textoSuave, size: 22),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                const SizedBox(height: 12),
-              if (scrollable)
-                Flexible(child: SingleChildScrollView(child: body))
-              else
-                Flexible(child: body),
-              if (footer != null)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomSafe),
-                  child: footer,
-                )
-              else
-                SizedBox(height: 12 + bottomSafe),
-            ],
-          ),
-        ),
+        padding: glass
+            ? EdgeInsets.fromLTRB(
+                _glassMargin, 0, _glassMargin, _glassMargin + keyboard)
+            : EdgeInsets.only(bottom: keyboard),
+        child: surface,
       ),
     );
   }
@@ -159,7 +190,10 @@ Future<void> showLemeActions(
                 InkWell(
                   onTap: () => Navigator.of(sheetContext).pop(action),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 15,
+                    ),
                     child: Row(
                       children: [
                         Icon(

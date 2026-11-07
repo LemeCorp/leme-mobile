@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'leme_glass.dart';
 
-/// Card base do Leme: superfície grafite, raio 20, sem sombra.
+/// Card base do Leme: superfície grafite, raio 20, sem sombra. No iOS vira
+/// um painel de Liquid Glass.
 class LemeCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -24,6 +26,19 @@ class LemeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Padding(padding: padding, child: child);
+    if (LiquidGlass.enabled) {
+      return LemeGlass.rounded(
+        radius: radius,
+        border: border,
+        style: color == AppColors.superficie
+            ? LemeGlassStyle.panel
+            : LemeGlassStyle(tint: LiquidGlass.adapt(color)),
+        child: Material(
+          type: MaterialType.transparency,
+          child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+        ),
+      );
+    }
     return Material(
       color: color,
       shape: RoundedRectangleBorder(
@@ -45,20 +60,27 @@ class LemeGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(height: 1),
+          children[i],
+        ],
+      ],
+    );
+    if (LiquidGlass.enabled) {
+      return LemeGlass.rounded(
+        radius: radius,
+        child: Material(type: MaterialType.transparency, child: column),
+      );
+    }
     return Material(
       color: AppColors.superficie,
       borderRadius: BorderRadius.circular(radius),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const Divider(height: 1),
-            children[i],
-          ],
-        ],
-      ),
+      child: column,
     );
   }
 }
@@ -84,12 +106,16 @@ class LemeIconBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glassy = LiquidGlass.adapt(background);
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(radius),
+      decoration: ShapeDecoration(
+        color: glassy,
+        shape: _boxShape(
+          radius,
+          outlined: LiquidGlass.enabled && glassy != background,
+        ),
       ),
       alignment: Alignment.center,
       child: Icon(icon, size: iconSize, color: color),
@@ -121,9 +147,9 @@ class LemeAvatar extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: AppColors.elevado,
-          borderRadius: BorderRadius.circular(size * 0.32),
+        decoration: ShapeDecoration(
+          color: LiquidGlass.adapt(AppColors.elevado),
+          shape: _boxShape(size * 0.32, outlined: LiquidGlass.enabled),
           image: image == null
               ? null
               : DecorationImage(image: image!, fit: BoxFit.cover),
@@ -142,4 +168,16 @@ class LemeAvatar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Quadrado arredondado; no iOS com cantos contínuos e contorno de vidro.
+OutlinedBorder _boxShape(double radius, {bool outlined = false}) {
+  final borderRadius = BorderRadius.circular(radius);
+  if (!LiquidGlass.enabled) return RoundedRectangleBorder(borderRadius: borderRadius);
+  return RoundedSuperellipseBorder(
+    borderRadius: borderRadius,
+    side: outlined
+        ? const BorderSide(color: LiquidGlass.stroke, width: 0.8)
+        : BorderSide.none,
+  );
 }
