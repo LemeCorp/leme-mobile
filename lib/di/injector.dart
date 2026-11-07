@@ -17,6 +17,14 @@ import 'package:finance_app_mobile/features/auth/domain/usecases/verify_reset_co
 import 'package:finance_app_mobile/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:finance_app_mobile/features/auth/presentation/controllers/forgot_password_controller.dart';
 import 'package:finance_app_mobile/features/auth/presentation/controllers/register_controller.dart';
+import 'package:finance_app_mobile/features/budget/data/datasources/budget_remote_datasource.dart';
+import 'package:finance_app_mobile/features/budget/data/repositories/budget_repository_impl.dart';
+import 'package:finance_app_mobile/features/budget/domain/repositories/budget_repository.dart';
+import 'package:finance_app_mobile/features/budget/domain/usecases/get_budget_overview_usecase.dart';
+import 'package:finance_app_mobile/features/budget/domain/usecases/save_budget_usecase.dart';
+import 'package:finance_app_mobile/features/budget/domain/usecases/suggest_budget_usecase.dart';
+import 'package:finance_app_mobile/features/budget/presentation/controllers/budget_controller.dart';
+import 'package:finance_app_mobile/features/budget/presentation/controllers/budget_editor_controller.dart';
 import 'package:finance_app_mobile/features/cards/data/datasources/card_remote_datasource.dart';
 import 'package:finance_app_mobile/features/cards/data/repositories/card_repository_impl.dart';
 import 'package:finance_app_mobile/features/cards/domain/repositories/card_repository.dart';
@@ -565,6 +573,47 @@ Future<void> initializeDependencies() async {
         injector<CreateLoanUseCase>(),
         injector<UpdateLoanUseCase>(),
         injector<DeleteLoanUseCase>(),
+      ),
+    );
+  }
+
+  // Budget Dependencies
+  if (!injector.isRegistered<BudgetRemoteDataSource>()) {
+    injector.registerLazySingleton<BudgetRemoteDataSource>(
+      () => BudgetRemoteDataSource(injector<Dio>(), injector<FlutterSecureStorage>()),
+    );
+  }
+  if (!injector.isRegistered<BudgetRepository>()) {
+    injector.registerLazySingleton<BudgetRepository>(
+      () => BudgetRepositoryImpl(injector<BudgetRemoteDataSource>()),
+    );
+  }
+  if (!injector.isRegistered<GetBudgetOverviewUseCase>()) {
+    injector.registerLazySingleton<GetBudgetOverviewUseCase>(
+      () => GetBudgetOverviewUseCase(injector<BudgetRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SaveBudgetUseCase>()) {
+    injector.registerLazySingleton<SaveBudgetUseCase>(
+      () => SaveBudgetUseCase(injector<BudgetRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SuggestBudgetUseCase>()) {
+    injector.registerLazySingleton<SuggestBudgetUseCase>(
+      () => SuggestBudgetUseCase(injector<BudgetRepository>()),
+    );
+  }
+  // Factory: dados do usuário não sobrevivem à tela (nem ao logout)
+  if (!injector.isRegistered<BudgetController>()) {
+    injector.registerFactory<BudgetController>(
+      () => BudgetController(injector<GetBudgetOverviewUseCase>()),
+    );
+  }
+  if (!injector.isRegistered<BudgetEditorController>()) {
+    injector.registerFactory<BudgetEditorController>(
+      () => BudgetEditorController(
+        injector<SaveBudgetUseCase>(),
+        injector<SuggestBudgetUseCase>(),
       ),
     );
   }

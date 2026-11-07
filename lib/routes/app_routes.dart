@@ -12,6 +12,8 @@ class AppRoutes {
   static const String changePassword = '/change-password';
   static const String patrimony = '/patrimony';
   static const String loans = '/loans';
+  static const String budget = '/budget';
+  static const String budgetEditor = '/budget/edit';
   static const String notifications = '/notifications';
   static const String plans = '/plans';
   static const String checkoutHolder = '/plans/checkout/holder';
