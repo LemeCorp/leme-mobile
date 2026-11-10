@@ -143,6 +143,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
               const SizedBox(height: 22),
+              const LemeGroupLabel('Conexões'),
+              LemeGroup(
+                children: [
+                  LemeListTile(
+                    icon: Icons.sync_alt_rounded,
+                    title: 'Open Finance',
+                    subtitle: 'Conecte suas contas e cartões',
+                    onTap: () => _open(AppRoutes.openFinance),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
               const LemeGroupLabel('Conta'),
               LemeGroup(
                 children: [
