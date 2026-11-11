@@ -1,3 +1,4 @@
+import 'package:finance_app_mobile/core/error/dio_exception_custom.dart';
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/api_failure.dart';
@@ -26,7 +27,8 @@ class AuthRepositoryImpl implements AuthRepository {
         user: response.user.toEntity(),
       ));
     } catch (e) {
-      return Left('Erro ao fazer login: $e');
+      DioExceptionCustom exception = DioExceptionCustom.fromJson(e);
+      return Left(exception.message);
     }
   }
 

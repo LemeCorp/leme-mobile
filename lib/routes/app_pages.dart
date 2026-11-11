@@ -13,6 +13,7 @@ import '../features/settings/presentation/pages/profile_page.dart';
 import '../features/settings/presentation/pages/change_password_page.dart';
 import '../features/patrimony/presentation/pages/patrimony_page.dart';
 import '../features/loans/presentation/pages/loans_page.dart';
+import '../features/open_finance/domain/entities/open_finance_credentials.dart';
 import '../features/open_finance/presentation/pages/open_finance_accounts_page.dart';
 import '../features/open_finance/presentation/pages/open_finance_login_page.dart';
 import '../features/plans/presentation/pages/add_payment_method_page.dart';
@@ -53,8 +54,14 @@ class AppPages {
               overview:
                   ModalRoute.of(context)!.settings.arguments! as BudgetOverview,
             ),
-        AppRoutes.openFinance: (_) => const OpenFinanceLoginPage(),
-        AppRoutes.openFinanceAccounts: (_) => const OpenFinanceAccountsPage(),
+        AppRoutes.openFinance: (context) => OpenFinanceLoginPage(
+              initialCredentials: ModalRoute.of(context)!.settings.arguments
+                  as OpenFinanceCredentials?,
+            ),
+        AppRoutes.openFinanceAccounts: (context) => OpenFinanceAccountsPage(
+              credentials: ModalRoute.of(context)!.settings.arguments!
+                  as OpenFinanceCredentials,
+            ),
         AppRoutes.plans: (_) => const PlansPage(),
         AppRoutes.checkoutHolder: (_) => const CheckoutHolderPage(),
         AppRoutes.checkoutCard: (_) => const CheckoutCardPage(),
