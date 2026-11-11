@@ -3,10 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../routes/app_routes.dart';
+import '../../domain/entities/open_finance_credentials.dart';
 import '../controllers/open_finance_login_controller.dart';
 
+/// Sem [initialCredentials], entra e abre a tela de contas. Com elas, abre
+/// os campos preenchidos para editar o login e fecha devolvendo as novas
+/// [OpenFinanceCredentials].
 class OpenFinanceLoginPage extends StatefulWidget {
-  const OpenFinanceLoginPage({super.key});
+  final OpenFinanceCredentials? initialCredentials;
+
+  const OpenFinanceLoginPage({super.key, this.initialCredentials});
 
   @override
   State<OpenFinanceLoginPage> createState() => _OpenFinanceLoginPageState();
@@ -15,9 +21,15 @@ class OpenFinanceLoginPage extends StatefulWidget {
 class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
   final _controller = OpenFinanceLoginController();
   final _formKey = GlobalKey<FormState>();
-  final _clientIdController = TextEditingController();
-  final _clientSecretController = TextEditingController();
+  late final _clientIdController = TextEditingController(
+    text: widget.initialCredentials?.clientId,
+  );
+  late final _clientSecretController = TextEditingController(
+    text: widget.initialCredentials?.clientSecret,
+  );
   bool _obscureSecret = true;
+
+  bool get _editing => widget.initialCredentials != null;
 
   @override
   void dispose() {
@@ -32,14 +44,25 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
 
+    final credentials = OpenFinanceCredentials(
+      clientId: _clientIdController.text.trim(),
+      clientSecret: _clientSecretController.text.trim(),
+    );
     await _controller.login(
-      clientId: _clientIdController.text,
-      clientSecret: _clientSecretController.text,
+      clientId: credentials.clientId,
+      clientSecret: credentials.clientSecret,
     );
     if (!mounted) return;
+    if (_controller.status != OpenFinanceLoginStatus.success) return;
 
-    if (_controller.status == OpenFinanceLoginStatus.success) {
-      Navigator.pushReplacementNamed(context, AppRoutes.openFinanceAccounts);
+    if (_editing) {
+      Navigator.pop(context, credentials);
+    } else {
+      Navigator.pushReplacementNamed(
+        context,
+        AppRoutes.openFinanceAccounts,
+        arguments: credentials,
+      );
     }
   }
 
@@ -49,7 +72,7 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Open Finance')),
+      appBar: AppBar(title: Text(_editing ? 'Editar login' : 'Open Finance')),
       body: SafeArea(
         top: false,
         child: Center(
@@ -63,8 +86,10 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                       children: [
-                        const Text(
-                          'Entre com o Client ID e o Client Secret da sua integração para acessar suas contas.',
+                        Text(
+                          _editing
+                              ? 'Altere o Client ID e o Client Secret da sua integração. As contas adicionadas continuam na lista.'
+                              : 'Entre com o Client ID e o Client Secret da sua integração para acessar suas contas.',
                           style: AppTextStyles.body,
                         ),
                         const SizedBox(height: 24),
@@ -113,7 +138,7 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
                     child: ListenableBuilder(
                       listenable: _controller,
                       builder: (context, _) => LemePrimaryButton(
-                        label: 'Entrar',
+                        label: _editing ? 'Salvar' : 'Entrar',
                         loading:
                             _controller.status ==
                             OpenFinanceLoginStatus.loading,
