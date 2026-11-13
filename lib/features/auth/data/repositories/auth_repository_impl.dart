@@ -52,7 +52,12 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return Right(response.toEntity());
     } catch (e) {
-      return Left('Erro ao criar conta: $e');
+
+      if(e is DioExceptionCustom){
+        return Left(e.message);
+      }
+
+      return Left('Erro ao criar conta');
     }
   }
 
