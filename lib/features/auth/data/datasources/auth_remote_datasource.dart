@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:finance_app_mobile/core/error/dio_exception_custom.dart';
 
 import '../models/login_response_model.dart';
 import '../models/user_model.dart';
@@ -41,6 +42,9 @@ class AuthRemoteDataSource {
 
     return UserModel.fromJson(response.data as Map<String, dynamic>);
     } catch (e) {
+      if(e is DioException){
+        throw DioExceptionCustom.fromJson(e);
+      }
       rethrow;
     }
 
