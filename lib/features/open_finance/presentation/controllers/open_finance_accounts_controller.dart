@@ -1,53 +1,114 @@
 import 'package:flutter/material.dart';
+import 'package:fpdart/fpdart.dart';
 
 import '../../../budget/presentation/controllers/safe_notifier.dart';
-import '../../domain/entities/open_finance_account.dart';
+import '../../../../core/error/api_failure.dart';
+import '../../domain/entities/open_finance_bank.dart';
+import '../../domain/repositories/open_finance_repository.dart';
+import '../../domain/usecases/open_finance_usecases.dart';
 
-/// Contas do Open Finance com dados mockados: toda conta adicionada volta
-/// como Nubank depois de [latency].
+enum OpenFinanceAccountsStatus {
+  initial,
+  loading,
+  success,
+  error,
+
+  /// O Pluggy recusou o login guardado: a tela volta para o login.
+  sessionExpired,
+}
+
+/// Bancos vinculados no Pluggy, cada um com as suas contas, na ordem em que
+/// foram adicionados.
 class OpenFinanceAccountsController extends ChangeNotifier with SafeNotifier {
-  final Duration latency;
+  final GetLinkedBanksUseCase _getLinkedBanks;
+  final LinkOpenFinanceItemUseCase _linkItem;
+  final UnlinkOpenFinanceItemUseCase _unlinkItem;
 
-  final List<OpenFinanceAccount> _accounts = [];
+  OpenFinanceAccountsStatus _status = OpenFinanceAccountsStatus.initial;
+  String? _errorMessage;
+  List<OpenFinanceBank> _banks = const [];
 
-  OpenFinanceAccountsController({
-    this.latency = const Duration(milliseconds: 800),
-  });
+  OpenFinanceAccountsController(
+    this._getLinkedBanks,
+    this._linkItem,
+    this._unlinkItem,
+  );
 
-  List<OpenFinanceAccount> get accounts => List.unmodifiable(_accounts);
+  OpenFinanceAccountsStatus get status => _status;
+  String? get errorMessage => _errorMessage;
+  List<OpenFinanceBank> get banks => _banks;
 
-  bool hasAccount(String accountId) {
-    final id = accountId.trim();
-    return _accounts.any((account) => account.id == id);
+  /// Aceita o ID puro ou a URL do Pluggy com `?itemId=`.
+  static String normalizeItemId(String input) {
+    final text = input.trim();
+    final fromUrl = Uri.tryParse(text)?.queryParameters['itemId'];
+    return (fromUrl ?? text).trim().toLowerCase();
   }
 
-  /// Coloca a conta no fim da lista; um ID repetido é ignorado.
-  Future<void> addAccount(String accountId) async {
-    final id = accountId.trim();
-    if (id.isEmpty || hasAccount(id)) return;
+  bool hasItem(String input) {
+    final itemId = normalizeItemId(input);
+    return _banks.any((bank) => bank.itemId == itemId);
+  }
 
-    await Future<void>.delayed(latency);
+  /// Num erro, os bancos já carregados continuam na tela.
+  Future<void> load() async {
+    _status = OpenFinanceAccountsStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
 
-    if (hasAccount(id)) return;
-    _accounts.add(_mockAccount(id));
+    final result = await _getLinkedBanks.execute();
+    result.fold(
+      (failure) {
+        _errorMessage = failure.message;
+        _status = _isSessionExpired(failure)
+            ? OpenFinanceAccountsStatus.sessionExpired
+            : OpenFinanceAccountsStatus.error;
+      },
+      (banks) {
+        _banks = List.unmodifiable(banks);
+        _status = OpenFinanceAccountsStatus.success;
+      },
+    );
     notifyListeners();
   }
 
-  /// Número e saldo saem do ID: cada conta mostra valores diferentes, e a
-  /// mesma conta mostra sempre os mesmos.
-  static OpenFinanceAccount _mockAccount(String id) {
-    final seed = id.codeUnits.fold<int>(
-      7,
-      (acc, unit) => (acc * 31 + unit) % 100000000,
-    );
-    return OpenFinanceAccount(
-      id: id,
-      institutionName: 'Nubank',
-      type: OpenFinanceAccountType.checking,
-      branch: '0001',
-      number: '${seed % 9000000 + 1000000}-${seed % 10}',
-      balance: 250 + (seed % 1500000) / 100,
-      updatedAt: DateTime.now(),
-    );
+  /// Devolve o banco adicionado com as contas, ou a mensagem do erro.
+  Future<Either<String, OpenFinanceBank>> addItem(String input) async {
+    final itemId = normalizeItemId(input);
+    if (itemId.isEmpty) return const Left('Informe o ID do banco vinculado');
+    if (hasItem(itemId)) return const Left('Esse banco já está na lista');
+
+    final result = await _linkItem.execute(itemId);
+    return result.fold(_fail, (added) {
+      _banks = List.unmodifiable([
+        ..._banks.where((bank) => bank.itemId != itemId),
+        added,
+      ]);
+      notifyListeners();
+      return Right(added);
+    });
+  }
+
+  /// Tira o banco vinculado da lista, com todas as contas dele.
+  Future<Either<String, Unit>> removeItem(String itemId) async {
+    final result = await _unlinkItem.execute(itemId);
+    return result.fold(_fail, (_) {
+      _banks = List.unmodifiable(_banks.where((bank) => bank.itemId != itemId));
+      notifyListeners();
+      return const Right(unit);
+    });
+  }
+
+  static bool _isSessionExpired(ApiFailure failure) =>
+      failure.code == OpenFinanceRepository.sessionExpiredCode;
+
+  /// Devolve a mensagem do erro; se a sessão acabou, avisa a tela.
+  Left<String, T> _fail<T>(ApiFailure failure) {
+    if (_isSessionExpired(failure)) {
+      _errorMessage = failure.message;
+      _status = OpenFinanceAccountsStatus.sessionExpired;
+      notifyListeners();
+    }
+    return Left(failure.message);
   }
 }

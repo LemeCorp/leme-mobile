@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
 import '../budget/budget_fixtures.dart';
+import '../open_finance/fakes.dart';
 import '../plans/catalog_snapshot.dart';
 
 void main() {
@@ -26,6 +27,7 @@ void main() {
         () =>
             BudgetController(GetBudgetOverviewUseCase(FakeBudgetRepository())),
       );
+    registerOpenFinance(FakeOpenFinanceRepository());
   });
 
   tearDown(() => GetIt.instance.reset());

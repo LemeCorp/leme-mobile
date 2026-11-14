@@ -24,11 +24,15 @@ class ExpenseTile extends StatelessWidget {
 
   bool get _editable => onEdit != null || onDelete != null;
 
+  /// Nas despesas do Open Finance, vale a categoria do Pluggy.
+  String get _categoryLabel =>
+      expense.externalCategory ?? categoryOption(expense.category).label;
+
   void _showActions(BuildContext context) {
     showLemeActions(
       context,
       title: expense.description,
-      subtitle: '${formatExpense(expense.value)} · ${categoryOption(expense.category).label}',
+      subtitle: '${formatExpense(expense.value)} · $_categoryLabel',
       actions: [
         if (onEdit != null)
           LemeSheetAction(
@@ -55,8 +59,10 @@ class ExpenseTile extends StatelessWidget {
     final tag = isFixed
         ? 'Fixa'
         : expense.isLoanInstallment
-            ? 'Empréstimo'
-            : null;
+        ? 'Empréstimo'
+        : expense.isFromOpenFinance
+        ? 'Open Finance'
+        : null;
 
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -75,18 +81,21 @@ class ExpenseTile extends StatelessWidget {
                   style: AppTextStyles.rowTitle,
                 ),
                 const SizedBox(height: 2),
+                // A etiqueta vem primeiro: a categoria do Pluggy pode ser
+                // longa ("Restaurantes, bares e lanchonetes") e é ela que
+                // encurta, nunca a origem.
                 Text.rich(
                   TextSpan(
-                    text: '${category.label} · ${payment.label}',
                     children: [
                       if (tag != null)
                         TextSpan(
-                          text: ' · $tag',
+                          text: '$tag · ',
                           style: const TextStyle(
                             color: AppColors.lataoClaro,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                      TextSpan(text: '$_categoryLabel · ${payment.label}'),
                     ],
                   ),
                   maxLines: 1,

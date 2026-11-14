@@ -10,6 +10,7 @@ import '../../../../routes/app_routes.dart';
 import '../../../cards/presentation/pages/cards_page.dart';
 import '../../../expenses/presentation/widgets/expense_form_sheet.dart';
 import '../../../fixed_expenses/presentation/pages/fixed_expenses_page.dart';
+import '../../../open_finance/presentation/controllers/open_finance_auto_sync.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/controllers/plan_access_controller.dart';
 import '../../../plans/presentation/plan_access.dart';
@@ -32,6 +33,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with RouteAware {
   final _controller = GetIt.instance<HomeController>();
   final _planAccess = GetIt.instance<PlanAccessController>();
+  final _openFinanceSync = GetIt.instance<OpenFinanceAutoSync>();
   int _selectedIndex = 0;
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
@@ -45,6 +47,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _planAccess.load();
       _reload();
+      _syncOpenFinance();
     });
   }
 
@@ -66,6 +69,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     _planAccess.load();
     _reload();
+    _syncOpenFinance();
+  }
+
+  /// Traz os gastos do mês das contas do Open Finance com a sincronização
+  /// ligada; se algum entrar, recarrega a lista.
+  Future<void> _syncOpenFinance() async {
+    final imported = await _openFinanceSync.run();
+    if (imported == 0 || !mounted) return;
+    await _reload();
+    if (!mounted) return;
+    showLemeSnackBar(
+      context,
+      imported == 1
+          ? '1 gasto do Open Finance entrou no mês'
+          : '$imported gastos do Open Finance entraram no mês',
+    );
   }
 
   void _onStateChanged() {
