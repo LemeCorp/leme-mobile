@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/leme/leme.dart';
+import '../../domain/entities/open_finance_bank.dart';
 import '../controllers/open_finance_accounts_controller.dart';
 
-/// Pede o ID da conta e a adiciona à lista. Fecha com `true` quando a conta
-/// entra na lista.
+/// Pede o ID de um banco vinculado (item do Pluggy) e o adiciona à lista,
+/// com as contas dele. Fecha com `true` quando o banco entra na lista; num erro,
+/// fica aberta com o motivo embaixo do campo.
 class AddOpenFinanceAccountSheet extends StatefulWidget {
   final OpenFinanceAccountsController controller;
 
@@ -18,58 +20,76 @@ class AddOpenFinanceAccountSheet extends StatefulWidget {
 class _AddOpenFinanceAccountSheetState
     extends State<AddOpenFinanceAccountSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _accountIdController = TextEditingController();
+  final _itemIdController = TextEditingController();
   bool _saving = false;
+  String? _requestError;
 
   @override
   void dispose() {
-    _accountIdController.dispose();
+    _itemIdController.dispose();
     super.dispose();
   }
 
   String? _validate(String? value) {
-    final id = value?.trim() ?? '';
-    if (id.isEmpty) return 'Informe o ID da conta';
-    if (widget.controller.hasAccount(id)) return 'Essa conta já foi adicionada';
+    if (_requestError != null) return _requestError;
+    final input = value ?? '';
+    if (OpenFinanceAccountsController.normalizeItemId(input).isEmpty) {
+      return 'Informe o ID do banco vinculado';
+    }
+    if (widget.controller.hasItem(input)) return 'Esse banco já está na lista';
     return null;
   }
 
+  static String _addedMessage(OpenFinanceBank bank) => bank.accounts.length == 1
+      ? '${bank.name} adicionado com 1 conta'
+      : '${bank.name} adicionado com ${bank.accounts.length} contas';
+
   Future<void> _submit() async {
     if (_saving) return;
+    _requestError = null;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
 
-    await widget.controller.addAccount(_accountIdController.text);
+    final result = await widget.controller.addItem(_itemIdController.text);
     if (!mounted) return;
 
-    final account = widget.controller.accounts.last;
-    Navigator.pop(context, true);
-    showLemeSnackBarOn(
-      messenger,
-      'Conta ${account.institutionName} adicionada',
+    result.fold(
+      (message) {
+        setState(() {
+          _saving = false;
+          _requestError = message;
+        });
+        _formKey.currentState?.validate();
+      },
+      (bank) {
+        Navigator.pop(context, true);
+        showLemeSnackBarOn(messenger, _addedMessage(bank));
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return LemeSheet(
-      title: 'Adicionar conta',
+      title: 'Adicionar banco vinculado',
       footer: LemePrimaryButton(
-        label: 'Adicionar conta',
+        label: 'Adicionar banco',
         loading: _saving,
         onPressed: _submit,
       ),
       child: Form(
         key: _formKey,
         child: LemeTextField(
-          label: 'ID da conta',
-          controller: _accountIdController,
-          hint: 'Digite o ID da conta',
+          label: 'ID do banco vinculado',
+          controller: _itemIdController,
+          hint: 'Cole o itemId do Pluggy',
+          helper: 'Fica no Pluggy, em cada banco conectado.',
           prefixIcon: Icons.account_balance_outlined,
           autofocus: true,
           readOnly: _saving,
           textInputAction: TextInputAction.done,
+          onChanged: (_) => _requestError = null,
           onSubmitted: (_) => _submit(),
           validator: _validate,
         ),

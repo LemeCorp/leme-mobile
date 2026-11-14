@@ -13,8 +13,13 @@ import '../features/settings/presentation/pages/profile_page.dart';
 import '../features/settings/presentation/pages/change_password_page.dart';
 import '../features/patrimony/presentation/pages/patrimony_page.dart';
 import '../features/loans/presentation/pages/loans_page.dart';
+import '../features/open_finance/domain/entities/open_finance_account.dart';
+import '../features/open_finance/domain/entities/open_finance_bank.dart';
 import '../features/open_finance/domain/entities/open_finance_credentials.dart';
+import '../features/open_finance/presentation/pages/open_finance_account_detail_page.dart';
 import '../features/open_finance/presentation/pages/open_finance_accounts_page.dart';
+import '../features/open_finance/presentation/pages/open_finance_bank_page.dart';
+import '../features/open_finance/presentation/pages/open_finance_entry_page.dart';
 import '../features/open_finance/presentation/pages/open_finance_login_page.dart';
 import '../features/plans/presentation/pages/add_payment_method_page.dart';
 import '../features/plans/presentation/pages/cancel_subscription_page.dart';
@@ -54,14 +59,28 @@ class AppPages {
               overview:
                   ModalRoute.of(context)!.settings.arguments! as BudgetOverview,
             ),
-        AppRoutes.openFinance: (context) => OpenFinanceLoginPage(
-              initialCredentials: ModalRoute.of(context)!.settings.arguments
-                  as OpenFinanceCredentials?,
-            ),
+        // Sem argumentos, entra sozinho com o login guardado; com as
+        // credenciais, abre o login preenchido para editar.
+        AppRoutes.openFinance: (context) {
+          final credentials = ModalRoute.of(context)!.settings.arguments
+              as OpenFinanceCredentials?;
+          return credentials == null
+              ? const OpenFinanceEntryPage()
+              : OpenFinanceLoginPage(initialCredentials: credentials);
+        },
         AppRoutes.openFinanceAccounts: (context) => OpenFinanceAccountsPage(
               credentials: ModalRoute.of(context)!.settings.arguments!
                   as OpenFinanceCredentials,
             ),
+        AppRoutes.openFinanceBank: (context) => OpenFinanceBankPage(
+              bank: ModalRoute.of(context)!.settings.arguments!
+                  as OpenFinanceBank,
+            ),
+        AppRoutes.openFinanceAccountDetail: (context) {
+          final (bank, account) = ModalRoute.of(context)!.settings.arguments!
+              as (OpenFinanceBank, OpenFinanceAccount);
+          return OpenFinanceAccountDetailPage(bank: bank, account: account);
+        },
         AppRoutes.plans: (_) => const PlansPage(),
         AppRoutes.checkoutHolder: (_) => const CheckoutHolderPage(),
         AppRoutes.checkoutCard: (_) => const CheckoutCardPage(),

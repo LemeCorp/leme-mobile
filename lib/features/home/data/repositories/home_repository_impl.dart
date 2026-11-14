@@ -103,6 +103,8 @@ class HomeRepositoryImpl implements HomeRepository {
       cardId: model.cardId,
       installments: model.installments,
       type: model.type,
+      source: model.source,
+      externalCategory: model.externalCategory,
     );
   }
 
