@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
+import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/entities/open_finance_credentials.dart';
 import '../controllers/open_finance_login_controller.dart';
 
+/// Entra no Pluggy com o Client ID e o Client Secret da aplicação.
+///
 /// Sem [initialCredentials], entra e abre a tela de contas. Com elas, abre
 /// os campos preenchidos para editar o login e fecha devolvendo as novas
 /// [OpenFinanceCredentials].
@@ -19,7 +22,7 @@ class OpenFinanceLoginPage extends StatefulWidget {
 }
 
 class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
-  final _controller = OpenFinanceLoginController();
+  final _controller = injector<OpenFinanceLoginController>();
   final _formKey = GlobalKey<FormState>();
   late final _clientIdController = TextEditingController(
     text: widget.initialCredentials?.clientId,
@@ -48,12 +51,16 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
       clientId: _clientIdController.text.trim(),
       clientSecret: _clientSecretController.text.trim(),
     );
-    await _controller.login(
-      clientId: credentials.clientId,
-      clientSecret: credentials.clientSecret,
-    );
+    await _controller.login(credentials);
     if (!mounted) return;
-    if (_controller.status != OpenFinanceLoginStatus.success) return;
+    if (_controller.status != OpenFinanceLoginStatus.success) {
+      showLemeSnackBar(
+        context,
+        _controller.errorMessage ?? 'Não foi possível entrar.',
+        error: true,
+      );
+      return;
+    }
 
     if (_editing) {
       Navigator.pop(context, credentials);
@@ -88,8 +95,8 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
                       children: [
                         Text(
                           _editing
-                              ? 'Altere o Client ID e o Client Secret da sua integração. As contas adicionadas continuam na lista.'
-                              : 'Entre com o Client ID e o Client Secret da sua integração para acessar suas contas.',
+                              ? 'Altere o Client ID e o Client Secret da sua aplicação no Pluggy. Os bancos vinculados do mesmo Client ID continuam na lista.'
+                              : 'Entre com o Client ID e o Client Secret da sua aplicação no Pluggy para acessar suas contas.',
                           style: AppTextStyles.body,
                         ),
                         const SizedBox(height: 24),

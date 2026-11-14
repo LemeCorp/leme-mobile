@@ -114,6 +114,18 @@ import 'package:finance_app_mobile/features/notifications/domain/repositories/no
 import 'package:finance_app_mobile/features/notifications/domain/usecases/notification_usecases.dart';
 import 'package:finance_app_mobile/features/notifications/presentation/controllers/notification_controller.dart';
 import 'package:finance_app_mobile/features/home/domain/controllers/notification_badge_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_local_datasource.dart';
+import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_remote_datasource.dart';
+import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_repository_impl.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/repositories/open_finance_repository.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/usecases/open_finance_usecases.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/usecases/get_open_finance_statement_usecase.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/usecases/sync_open_finance_expenses_usecase.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_statement_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_auto_sync.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_sync_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_accounts_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_login_controller.dart';
 
 final injector = GetIt.instance;
 
@@ -790,6 +802,131 @@ Future<void> initializeDependencies() async {
     injector.registerLazySingleton<NotificationBadgeController>(
       () => NotificationBadgeController(
         injector<CountUnreadNotificationsUseCase>(),
+      ),
+    );
+  }
+
+  // Open Finance (Pluggy): cliente HTTP próprio, sem o token nem a X-API-Key
+  // da API do Leme.
+  if (!injector.isRegistered<OpenFinanceRemoteDataSource>()) {
+    injector.registerLazySingleton<OpenFinanceRemoteDataSource>(
+      () =>
+          OpenFinanceRemoteDataSource(OpenFinanceRemoteDataSource.createDio()),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceLocalDataSource>()) {
+    injector.registerLazySingleton<OpenFinanceLocalDataSource>(
+      () => OpenFinanceLocalDataSource(injector<FlutterSecureStorage>()),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceRepository>()) {
+    injector.registerLazySingleton<OpenFinanceRepository>(
+      () => OpenFinanceRepositoryImpl(
+        injector<OpenFinanceRemoteDataSource>(),
+        injector<OpenFinanceLocalDataSource>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<AuthenticateOpenFinanceUseCase>()) {
+    injector.registerLazySingleton<AuthenticateOpenFinanceUseCase>(
+      () => AuthenticateOpenFinanceUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<RestoreOpenFinanceSessionUseCase>()) {
+    injector.registerLazySingleton<RestoreOpenFinanceSessionUseCase>(
+      () => RestoreOpenFinanceSessionUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<GetLinkedBanksUseCase>()) {
+    injector.registerLazySingleton<GetLinkedBanksUseCase>(
+      () => GetLinkedBanksUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<LinkOpenFinanceItemUseCase>()) {
+    injector.registerLazySingleton<LinkOpenFinanceItemUseCase>(
+      () => LinkOpenFinanceItemUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<UnlinkOpenFinanceItemUseCase>()) {
+    injector.registerLazySingleton<UnlinkOpenFinanceItemUseCase>(
+      () => UnlinkOpenFinanceItemUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<GetOpenFinanceSyncSettingsUseCase>()) {
+    injector.registerLazySingleton<GetOpenFinanceSyncSettingsUseCase>(
+      () =>
+          GetOpenFinanceSyncSettingsUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SaveOpenFinanceSyncSettingsUseCase>()) {
+    injector.registerLazySingleton<SaveOpenFinanceSyncSettingsUseCase>(
+      () =>
+          SaveOpenFinanceSyncSettingsUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  // O período buscado no Pluggy vai de um fechamento ao seguinte: o dia do
+  // "Fechamento" das configurações financeiras (paymentDay).
+  Future<int?> openFinanceClosingDay() async =>
+      (await injector<GetCurrentSalaryCycleUseCase>().execute()).fold(
+        (_) => null,
+        (cycle) => cycle.paymentDay,
+      );
+  // Gastos do Open Finance viram despesas, no cartão do Leme de mesmo final.
+  if (!injector.isRegistered<SyncOpenFinanceExpensesUseCase>()) {
+    injector.registerLazySingleton<SyncOpenFinanceExpensesUseCase>(
+      () => SyncOpenFinanceExpensesUseCase(
+        injector<OpenFinanceRepository>(),
+        injector<CardRepository>(),
+        injector<ExpensesRepository>(),
+        closingDay: openFinanceClosingDay,
+      ),
+    );
+  }
+  if (!injector.isRegistered<GetOpenFinanceStatementUseCase>()) {
+    injector.registerLazySingleton<GetOpenFinanceStatementUseCase>(
+      () => GetOpenFinanceStatementUseCase(
+        injector<OpenFinanceRepository>(),
+        closingDay: openFinanceClosingDay,
+      ),
+    );
+  }
+  // Singleton: guarda quando rodou para não sincronizar a cada volta à Home.
+  if (!injector.isRegistered<OpenFinanceAutoSync>()) {
+    injector.registerLazySingleton<OpenFinanceAutoSync>(
+      () => OpenFinanceAutoSync(injector<SyncOpenFinanceExpensesUseCase>()),
+    );
+  }
+  // Factory: cada tela cria e descarta o seu controller.
+  if (!injector.isRegistered<OpenFinanceStatementController>()) {
+    injector.registerFactory<OpenFinanceStatementController>(
+      () => OpenFinanceStatementController(
+        injector<GetOpenFinanceStatementUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceSyncController>()) {
+    injector.registerFactory<OpenFinanceSyncController>(
+      () => OpenFinanceSyncController(
+        injector<GetOpenFinanceSyncSettingsUseCase>(),
+        injector<SaveOpenFinanceSyncSettingsUseCase>(),
+        injector<SyncOpenFinanceExpensesUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceLoginController>()) {
+    injector.registerFactory<OpenFinanceLoginController>(
+      () => OpenFinanceLoginController(
+        injector<AuthenticateOpenFinanceUseCase>(),
+        injector<RestoreOpenFinanceSessionUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceAccountsController>()) {
+    injector.registerFactory<OpenFinanceAccountsController>(
+      () => OpenFinanceAccountsController(
+        injector<GetLinkedBanksUseCase>(),
+        injector<LinkOpenFinanceItemUseCase>(),
+        injector<UnlinkOpenFinanceItemUseCase>(),
       ),
     );
   }

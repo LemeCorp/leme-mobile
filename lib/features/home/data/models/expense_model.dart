@@ -8,6 +8,8 @@ class ExpenseModel {
   final String? cardId;
   final int? installments;
   final String type;
+  final String source;
+  final String? externalCategory;
 
   const ExpenseModel({
     required this.id,
@@ -19,6 +21,8 @@ class ExpenseModel {
     this.cardId,
     this.installments,
     this.type = 'EXPENSE',
+    this.source = 'MANUAL',
+    this.externalCategory,
   });
 
   factory ExpenseModel.fromJson(Map<String, dynamic> json) {
@@ -32,6 +36,8 @@ class ExpenseModel {
       cardId: json['cardId'] as String?,
       installments: (json['installments'] as num?)?.toInt(),
       type: json['type'] as String? ?? 'EXPENSE',
+      source: json['source'] as String? ?? 'MANUAL',
+      externalCategory: json['externalCategory'] as String?,
     );
   }
 }

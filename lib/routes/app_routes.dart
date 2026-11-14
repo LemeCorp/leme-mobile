@@ -16,6 +16,9 @@ class AppRoutes {
   static const String budgetEditor = '/budget/edit';
   static const String openFinance = '/open-finance';
   static const String openFinanceAccounts = '/open-finance/accounts';
+  static const String openFinanceBank = '/open-finance/banks/detail';
+  static const String openFinanceAccountDetail =
+      '/open-finance/accounts/detail';
   static const String notifications = '/notifications';
   static const String plans = '/plans';
   static const String checkoutHolder = '/plans/checkout/holder';
