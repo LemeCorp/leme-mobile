@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/api_failure.dart';
 import '../../domain/entities/open_finance_bank.dart';
+import '../../domain/entities/open_finance_bill.dart';
 import '../../domain/entities/open_finance_credentials.dart';
 import '../../domain/entities/open_finance_sync.dart';
 import '../../domain/entities/open_finance_transaction.dart';
@@ -142,6 +143,21 @@ class OpenFinanceRepositoryImpl implements OpenFinanceRepository {
       return [for (final transaction in transactions) transaction.toEntity()];
     },
     fallback: 'Não foi possível buscar as transações.',
+    byStatus: _dataMessages,
+  );
+
+  @override
+  Future<Either<ApiFailure, List<OpenFinanceBill>>> getBills(
+    String accountId,
+  ) => _run(
+    () async {
+      final bills = await _withApiKey(
+        await _session(),
+        (apiKey) => _remote.getBills(accountId, apiKey: apiKey),
+      );
+      return [for (final bill in bills) bill.toEntity()];
+    },
+    fallback: 'Não foi possível buscar as faturas do cartão.',
     byStatus: _dataMessages,
   );
 

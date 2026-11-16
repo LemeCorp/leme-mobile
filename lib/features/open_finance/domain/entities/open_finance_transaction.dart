@@ -44,6 +44,23 @@ class OpenFinanceTransaction {
   /// diferente do número da conta.
   final String? cardNumber;
 
+  /// Fatura em que o item foi cobrado (só nas faturas já fechadas, no Open
+  /// Finance).
+  final String? billId;
+
+  /// Período da fatura em que o item deve ser cobrado, "AAAA-MM", inclusive
+  /// nos itens da fatura aberta e nas parcelas futuras.
+  final String? billForecastDate;
+
+  /// Dia em que o banco lançou o item na fatura (sem fuso).
+  final DateTime? billPostDate;
+
+  /// Dia da compra original, nas parcelas (sem fuso).
+  final DateTime? purchaseDate;
+
+  /// A transação como veio do Pluggy, campo a campo, para diagnóstico.
+  final Map<String, Object?> raw;
+
   const OpenFinanceTransaction({
     required this.id,
     required this.accountId,
@@ -63,7 +80,52 @@ class OpenFinanceTransaction {
     this.installmentNumber,
     this.totalInstallments,
     this.cardNumber,
+    this.billId,
+    this.billForecastDate,
+    this.billPostDate,
+    this.purchaseDate,
+    this.raw = const {},
   });
+
+  /// Dia em que o item entrou na fatura: o lançamento, quando o banco diz;
+  /// senão, a [date]. É a data que o app do Nubank mostra (uma compra de
+  /// 27/10 à noite aparece lançada em 28/10).
+  DateTime get postedOn => billPostDate ?? date;
+
+  /// Parcela de uma compra parcelada.
+  bool get isInstallment => (totalInstallments ?? 0) > 1;
+
+  /// Parcela depois da primeira: a `date` pode ser a da compra original,
+  /// meses antes da fatura em que ela é cobrada.
+  bool get isLaterInstallment =>
+      isInstallment && installmentNumber != null && installmentNumber! > 1;
+
+  /// A mesma transação com outra [date] (a da cobrança, nas parcelas).
+  OpenFinanceTransaction copyWith({DateTime? date}) => OpenFinanceTransaction(
+    id: id,
+    accountId: accountId,
+    description: description,
+    amount: amount,
+    date: date ?? this.date,
+    currencyCode: currencyCode,
+    amountInAccountCurrency: amountInAccountCurrency,
+    type: type,
+    status: status,
+    categoryId: categoryId,
+    category: category,
+    operationType: operationType,
+    paymentMethod: paymentMethod,
+    payerDocument: payerDocument,
+    receiverDocument: receiverDocument,
+    installmentNumber: installmentNumber,
+    totalInstallments: totalInstallments,
+    cardNumber: cardNumber,
+    billId: billId,
+    billForecastDate: billForecastDate,
+    billPostDate: billPostDate,
+    purchaseDate: purchaseDate,
+    raw: raw,
+  );
 
   /// Últimos 4 dígitos de [cardNumber]; vazio quando o Pluggy não manda.
   String get cardDigits {

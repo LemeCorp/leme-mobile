@@ -10,6 +10,7 @@ import '../entities/open_finance_bank.dart';
 import '../entities/open_finance_sync.dart';
 import '../entities/open_finance_transaction.dart';
 import '../repositories/open_finance_repository.dart';
+import '../services/open_finance_card_cycle_loader.dart';
 import '../services/open_finance_expense_rules.dart';
 import '../services/open_finance_sync_window.dart';
 
@@ -30,6 +31,8 @@ class SyncOpenFinanceExpensesUseCase {
   final ExpensesRepository _expenses;
   final ClosingDayLoader _closingDay;
   final DateTime Function() _now;
+  late final OpenFinanceCardCycleLoader _cardCycles =
+      OpenFinanceCardCycleLoader(_openFinance);
 
   SyncOpenFinanceExpensesUseCase(
     this._openFinance,
@@ -88,30 +91,24 @@ class SyncOpenFinanceExpensesUseCase {
     OpenFinanceSyncSettings settings,
     Map<String, OpenFinanceCategory> categories,
   ) async {
-    final (:from, :to) = OpenFinanceSyncWindow.of(
-      today: run.startedAt,
-      closingDay: run.closingDay,
-      lastSyncAt: settings.lastSyncAt,
-    );
+    final transactionsResult = account.isCreditCard
+        ? await _cardTransactions(run, account, settings)
+        : await _accountTransactions(run, account, settings);
+    final (:from, :to, :transactions, :earlyPayments, :error) =
+        transactionsResult;
     OpenFinanceAccountSync failed(String error) => OpenFinanceAccountSync(
       accountId: account.id,
       error: error,
       from: from,
       to: to,
     );
-
-    final result = await _openFinance.getTransactions(
-      account.id,
-      from: from,
-      to: to,
-    );
-    if (result case Left(:final value)) return failed(value.message);
-    final transactions = result.getOrElse((_) => const []);
+    if (error != null) return failed(error);
 
     var expenses = OpenFinanceExpenseRules.expensesFrom(
       account: account,
       transactions: transactions,
       categories: categories,
+      earlyPayments: earlyPayments,
     );
 
     var updated = settings;
@@ -156,8 +153,9 @@ class SyncOpenFinanceExpensesUseCase {
 
     final imported = await _expenses.importExpenses(expenses);
     if (imported case Left(:final value)) return failed(value.message);
+    // Novas e corrigidas: as duas mudam a lista do mês.
     final created = imported
-        .map((result) => result.created)
+        .map((result) => result.changed)
         .getOrElse((_) => 0);
 
     await _openFinance.saveSyncSettings(
@@ -172,9 +170,73 @@ class SyncOpenFinanceExpensesUseCase {
     return OpenFinanceAccountSync(
       accountId: account.id,
       imported: created,
+      synced: expenses.length,
       found: transactions.length,
       from: from,
       to: to,
+    );
+  }
+
+  /// Saídas da conta no ciclo do usuário (de um "Fechamento" ao seguinte),
+  /// voltando até a última sincronização para não perder a virada.
+  Future<_Transactions> _accountTransactions(
+    _Run run,
+    OpenFinanceAccount account,
+    OpenFinanceSyncSettings settings,
+  ) async {
+    final (:from, :to) = OpenFinanceSyncWindow.of(
+      today: run.startedAt,
+      closingDay: run.closingDay,
+      lastSyncAt: settings.lastSyncAt,
+    );
+    final result = await _openFinance.getTransactions(
+      account.id,
+      from: from,
+      to: to,
+    );
+    return result.fold(
+      (failure) => (
+        from: from,
+        to: to,
+        transactions: const <OpenFinanceTransaction>[],
+        earlyPayments: const <String, double>{},
+        error: failure.message,
+      ),
+      (list) => (
+        from: from,
+        to: to,
+        transactions: list,
+        earlyPayments: const <String, double>{},
+        error: null,
+      ),
+    );
+  }
+
+  /// Quantas faturas atrasadas uma sincronização recupera, no máximo.
+  static const maxCatchUpBills = 3;
+
+  /// Itens da fatura do mês do cartão (a que fecha neste mês), cujo ciclo é
+  /// o do fechamento do próprio cartão, e das faturas que fecharam depois
+  /// da última sincronização, para nenhuma se perder com o app fechado
+  /// (ver [OpenFinanceCardCycleLoader]).
+  Future<_Transactions> _cardTransactions(
+    _Run run,
+    OpenFinanceAccount account,
+    OpenFinanceSyncSettings settings,
+  ) async {
+    final load = await _cardCycles.load(
+      account,
+      today: run.startedAt,
+      closingDay: run.closingDay,
+      lastSyncAt: settings.lastSyncAt,
+      maxCatchUpBills: maxCatchUpBills,
+    );
+    return (
+      from: load.from,
+      to: load.to,
+      transactions: load.transactions,
+      earlyPayments: load.earlyPayments,
+      error: load.failure?.message,
     );
   }
 
@@ -220,6 +282,16 @@ class SyncOpenFinanceExpensesUseCase {
     });
   }
 }
+
+/// O que uma conta devolveu: o ciclo, as transações dele (no cartão, com o
+/// quanto de cada pagamento abate a fatura) ou o erro.
+typedef _Transactions = ({
+  DateTime from,
+  DateTime to,
+  List<OpenFinanceTransaction> transactions,
+  Map<String, double> earlyPayments,
+  String? error,
+});
 
 /// Estado de uma rodada: quando começou, o dia do fechamento e os cartões
 /// do Leme já carregados.

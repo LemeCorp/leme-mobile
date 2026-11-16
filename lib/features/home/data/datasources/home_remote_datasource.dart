@@ -30,7 +30,9 @@ class HomeRemoteDatasource {
     return MonthlySummaryModel.fromJson(response.data);
   }
 
-  Future<List<ExpenseModel>> getRecentExpenses({int? month, int? year, int limit = 5}) async {
+  /// Todas as despesas do mês: a lista de "Gastos do mês" e a soma dela
+  /// precisam de cada uma.
+  Future<List<ExpenseModel>> getRecentExpenses({int? month, int? year}) async {
     final userId = await _getUserId();
     final params = <String, dynamic>{};
     if (month != null) params['month'] = month;
@@ -40,8 +42,7 @@ class HomeRemoteDatasource {
       '/users/$userId/expenses',
       queryParameters: params.isNotEmpty ? params : null,
     );
-    final list = (response.data as List).take(limit).toList();
-    return list.map((e) => ExpenseModel.fromJson(e)).toList();
+    return (response.data as List).map((e) => ExpenseModel.fromJson(e)).toList();
   }
 
   Future<ExpenseModel> getExpenseById(String id) async {

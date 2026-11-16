@@ -218,7 +218,7 @@ void main() {
       accountId: 'acc-credit',
       description: 'IFOOD',
       amount: 42.9,
-      date: DateTime(2026, 11, 10),
+      date: DateTime(2026, 10, 20),
     );
 
     Finder switchOf() => find.descendant(
@@ -246,12 +246,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.widget<Switch>(switchOf()).value, isTrue);
-      expect(find.text('1 gasto entrou nas despesas'), findsOneWidget);
+      expect(
+        find.text('1 gasto sincronizado · 1 novo ou atualizado'),
+        findsOneWidget,
+      );
       expect(expenses.imported.single.externalId, 'tx-1');
       expect(cards.created.single.finalNumero, '4321');
       expect(find.text('Cartão no Leme'), findsOneWidget);
       expect(find.text('Mastercard Black •••• 4321'), findsOneWidget);
-      expect(find.textContaining('1 novo'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'· 1 novo$')), findsOneWidget);
       expect(find.text('Período'), findsOneWidget);
       expect(repository.syncSettings['acc-credit']!.enabled, isTrue);
     });
@@ -268,7 +271,30 @@ void main() {
       await tester.tap(find.text('Sincronizar agora'));
       await tester.pumpAndSettle();
 
-      // Diz o período buscado e quanto o Pluggy devolveu.
+      // O gasto continua sincronizado, só não é novo.
+      expect(find.text('1 gasto sincronizado · nenhum novo'), findsOneWidget);
+      expect(expenses.imported, hasLength(1));
+    });
+
+    testWidgets('sem gasto no período, diz o período buscado e quanto o '
+        'Pluggy devolveu', (tester) async {
+      repository.transactions['acc-credit'] = [
+        OpenFinanceTransaction(
+          id: 'pagamento',
+          accountId: 'acc-credit',
+          description: 'Pagamento recebido',
+          amount: -500,
+          date: DateTime(2026, 10, 20),
+        ),
+      ];
+      repository.syncSettings['acc-credit'] = const OpenFinanceSyncSettings(
+        enabled: true,
+      );
+      await pumpDetail(tester, _credit);
+
+      await tester.tap(find.text('Sincronizar agora'));
+      await tester.pumpAndSettle();
+
       expect(
         find.textContaining(
           RegExp(
@@ -278,7 +304,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(expenses.imported, hasLength(1));
+      expect(expenses.imported, isEmpty);
     });
 
     testWidgets('desligar avisa que os gastos que entraram continuam', (
@@ -345,7 +371,7 @@ void main() {
       accountId: 'acc-credit',
       description: description,
       amount: amount,
-      date: DateTime(2026, 11, 10),
+      date: DateTime(2026, 10, 20),
       cardNumber: card,
       operationType: operation,
     );
@@ -360,12 +386,12 @@ void main() {
 
       await pumpDetail(tester, _credit);
 
-      expect(find.text('Itens da fatura'), findsOneWidget);
+      expect(find.text('Itens da fatura do mês'), findsOneWidget);
       expect(find.text('SUPERMERCADO'), findsOneWidget);
       expect(find.text('UBER *TRIP'), findsOneWidget);
       expect(find.textContaining('virtual •••• 5555'), findsOneWidget);
       expect(find.textContaining('•••• 4321'), findsWidgets);
-      expect(find.text('Total dos itens'), findsOneWidget);
+      expect(find.text('Fatura atual (soma dos itens)'), findsOneWidget);
       // Os itens somam a fatura atual (R$ 830,10): sem aviso de diferença.
       expect(find.textContaining('diferença de'), findsNothing);
     });
@@ -385,8 +411,9 @@ void main() {
         find.textContaining('quita a fatura anterior e não entra no total'),
         findsOneWidget,
       );
-      expect(find.text('Tarifas'), findsOneWidget);
+      expect(find.text('Tarifas e encargos'), findsOneWidget);
       expect(find.textContaining('tarifa, não vira despesa'), findsOneWidget);
+      expect(find.textContaining('vão para os gastos do mês'), findsOneWidget);
       // 900 + 20 de tarifa ≠ 830,10 da fatura atual.
       expect(find.textContaining('diferença de'), findsOneWidget);
     });
@@ -394,7 +421,7 @@ void main() {
     testWidgets('a conta corrente não tem itens da fatura', (tester) async {
       await pumpDetail(tester, _checking);
 
-      expect(find.text('Itens da fatura'), findsNothing);
+      expect(find.text('Itens da fatura do mês'), findsNothing);
     });
   });
 }

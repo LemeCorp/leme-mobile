@@ -12,10 +12,18 @@ enum OpenFinanceCardItemKind {
   /// Estorno, cashback ou outro crédito: abate da fatura.
   refund,
 
-  /// Pagamento da fatura (normalmente a anterior): não faz parte da fatura.
+  /// Pagamento da fatura anterior: quita a fatura que já fechou e não entra
+  /// no total desta.
   payment,
 
-  /// Tarifa (`TARIFA`): está na fatura, mas não vira despesa.
+  /// Pagamento antecipado: o que os pagamentos do período passam da fatura
+  /// anterior abate desta, como no app do banco. Sai da divisão feita por
+  /// [OpenFinanceExpenseRules.earlyPayments], não de
+  /// [OpenFinanceExpenseRules.cardItemKind].
+  earlyPayment,
+
+  /// Tarifa, anuidade, juros, IOF ou multa, e a devolução deles ("IOF de
+  /// volta"): está no total da fatura, mas não é gasto e não vira despesa.
   fee,
 }
 
@@ -35,44 +43,250 @@ typedef OpenFinanceCardSpec = ({
 
 /// Quais transações do Pluggy viram despesas no Leme, e como.
 ///
-/// - **Cartão de crédito**: toda compra, no cartão físico ou nos virtuais e
-///   adicionais da mesma fatura. Pagamento da fatura, estorno e cashback
-///   ficam de fora. Atenção ao `operationType`: no Open Finance, `PAGAMENTO`
-///   é a compra (o "pagamento" feito com o cartão); o pagamento da fatura é
-///   `PAGAMENTO_FATURA`, ou "Pagamento recebido" na descrição.
-/// - **Conta corrente**: toda saída (valor negativo), menos pagamento de
-///   fatura, transferência para conta do mesmo CPF/CNPJ e aplicação em
-///   investimento, que não são gastos e duplicariam o que já foi contado.
-/// - **Nas duas**: tarifas (`operationType` `TARIFA`) ficam de fora, e
-///   compra internacional entra pelo valor convertido para a moeda da conta.
+/// - **Cartão de crédito**: a fatura como o banco mostra. Toda compra, no
+///   cartão físico ou nos virtuais e adicionais, soma; estorno, cashback e
+///   pagamento antecipado entram negativos e abatem. Assim a soma das
+///   despesas do mês é a fatura atual. Ficam de fora o pagamento da fatura
+///   anterior e tarifas e encargos (anuidade, juros, IOF, multa) com a
+///   devolução deles. Não há investimento na fatura: a categoria do Pluggy
+///   às vezes marca uma parcela como "Fixed income", mas é compra. Atenção
+///   ao `operationType`: no Open
+///   Finance, `PAGAMENTO` é a compra (o "pagamento" feito com o cartão); o
+///   pagamento da fatura é `PAGAMENTO_FATURA`, ou "Pagamento recebido" na
+///   descrição.
+/// - **Conta corrente**: toda saída (valor negativo), menos tarifas e
+///   encargos, pagamento de fatura, transferência para conta do mesmo
+///   CPF/CNPJ e aplicação em investimento, que não são gastos ou
+///   duplicariam o que já foi contado.
+/// - **Nas duas**: compra internacional entra pelo valor convertido para a
+///   moeda da conta. Tarifa (e, na conta, investimento) é reconhecida pelo
+///   tipo da operação, pela categoria do Pluggy ou pela descrição.
 abstract final class OpenFinanceExpenseRules {
   /// Contas que podem sincronizar gastos.
   static bool canSync(OpenFinanceAccount account) =>
       account.type == OpenFinanceAccountType.creditCard ||
       account.type == OpenFinanceAccountType.checking;
 
+  /// [earlyPayments]: no cartão, quanto de cada pagamento abate a fatura
+  /// (ver [earlyPayments]).
   static List<ExternalExpense> expensesFrom({
     required OpenFinanceAccount account,
     required List<OpenFinanceTransaction> transactions,
     Map<String, OpenFinanceCategory> categories = const {},
+    Map<String, double> earlyPayments = const {},
   }) {
-    final purchaseSign = account.isCreditCard
-        ? cardPurchaseSign(transactions)
-        : -1;
+    if (!account.isCreditCard) {
+      return [
+        for (final transaction in transactions)
+          if (_isAccountExpense(
+            transaction,
+            categories[transaction.categoryId],
+          ))
+            _toExpense(
+              account,
+              transaction,
+              categories[transaction.categoryId],
+              transaction.accountAmount.abs(),
+            ),
+      ];
+    }
+    final purchaseSign = cardPurchaseSign(transactions);
     return [
       for (final transaction in transactions)
-        if (_isExpense(
-          account,
-          transaction,
-          categories[transaction.categoryId],
-          purchaseSign,
-        ))
-          _toExpense(account, transaction, categories[transaction.categoryId]),
+        if (cardExpenseValue(
+              transaction,
+              purchaseSign,
+              categories[transaction.categoryId],
+              earlyPayments,
+            )
+            case final value?)
+          _toExpense(
+            account,
+            transaction,
+            categories[transaction.categoryId],
+            value,
+          ),
     ];
   }
 
-  /// Operações que nunca viram despesa.
-  static const _ignoredOperations = {'TARIFA'};
+  /// Quanto um item da fatura soma nos gastos do mês, ou `null` se fica de
+  /// fora: a compra soma; o estorno e o pagamento antecipado abatem, como
+  /// na fatura do banco. Tarifas e o pagamento da fatura anterior ficam de
+  /// fora. Um crédito sem pista de estorno (pelo tipo ou
+  /// pela descrição) abate da fatura, mas não entra: pode ser um pagamento
+  /// com descrição que o app não conhece.
+  static double? cardExpenseValue(
+    OpenFinanceTransaction transaction,
+    int purchaseSign,
+    OpenFinanceCategory? category,
+    Map<String, double> earlyPayments,
+  ) {
+    if (transaction.amount == 0) return null;
+    final kind = cardItemKind(transaction, purchaseSign, category);
+    return switch (kind) {
+      OpenFinanceCardItemKind.purchase => billAmount(
+        transaction,
+        kind,
+        purchaseSign,
+      ),
+      OpenFinanceCardItemKind.refund when isCardCredit(transaction) =>
+        billAmount(transaction, kind, purchaseSign),
+      OpenFinanceCardItemKind.payment =>
+        switch (earlyPayments[transaction.id]) {
+          final early? => -early,
+          null => null,
+        },
+      _ => null,
+    };
+  }
+
+  /// Valor do item como na fatura do banco: positivo o que cobra, negativo
+  /// o que abate (estorno, tarifa devolvida, pagamento).
+  static double billAmount(
+    OpenFinanceTransaction transaction,
+    OpenFinanceCardItemKind kind,
+    int purchaseSign,
+  ) {
+    final value = transaction.accountAmount.abs();
+    return switch (kind) {
+      OpenFinanceCardItemKind.purchase => value,
+      OpenFinanceCardItemKind.refund ||
+      OpenFinanceCardItemKind.payment ||
+      OpenFinanceCardItemKind.earlyPayment => -value,
+      OpenFinanceCardItemKind.fee =>
+        transaction.amount * purchaseSign < 0 ? -value : value,
+    };
+  }
+
+  /// O maior pagamento de fatura entre [transactions]: sem a fatura anterior
+  /// no Pluggy, é o que a quitou (no Nubank de 04/12, os 7.169,71). Nulo
+  /// sem pagamento.
+  static double? largestPayment(List<OpenFinanceTransaction> transactions) {
+    final purchaseSign = cardPurchaseSign(transactions);
+    double? largest;
+    for (final transaction in transactions) {
+      if (transaction.amount * purchaseSign >= 0) continue;
+      if (cardItemKind(transaction, purchaseSign) !=
+          OpenFinanceCardItemKind.payment) {
+        continue;
+      }
+      final value = transaction.accountAmount.abs();
+      if (largest == null || value > largest) largest = value;
+    }
+    return largest;
+  }
+
+  /// Quanto de cada pagamento do período abate desta fatura, por id.
+  ///
+  /// Os pagamentos quitam primeiro a fatura anterior ([previousBill], o
+  /// total dela); o que passa disso é pagamento antecipado desta, e o banco
+  /// já o desconta da fatura atual. Ex.: fatura anterior de 7.169,71 e
+  /// pagamentos de 7.169,71, 95 e 150 no período: 95 e 150 abatem desta.
+  /// No mesmo dia, o maior primeiro: é o que costuma quitar a anterior. Sem
+  /// o total da anterior, não dá para saber, e nenhum abate.
+  static Map<String, double> earlyPayments(
+    List<OpenFinanceTransaction> transactions, {
+    required double? previousBill,
+  }) {
+    if (previousBill == null) return const {};
+    final purchaseSign = cardPurchaseSign(transactions);
+    final payments =
+        [
+          for (final transaction in transactions)
+            if (transaction.amount * purchaseSign < 0 &&
+                cardItemKind(transaction, purchaseSign) ==
+                    OpenFinanceCardItemKind.payment)
+              transaction,
+        ]..sort((a, b) {
+          final byDate = a.date.compareTo(b.date);
+          return byDate != 0
+              ? byDate
+              : b.accountAmount.abs().compareTo(a.accountAmount.abs());
+        });
+
+    var owed = previousBill.abs();
+    final early = <String, double>{};
+    for (final payment in payments) {
+      final value = payment.accountAmount.abs();
+      final settles = value < owed ? value : owed;
+      owed -= settles;
+      final rest = ((value - settles) * 100).round() / 100;
+      if (rest > 0) early[payment.id] = rest;
+    }
+    return early;
+  }
+
+  /// Operações do Open Finance que são tarifas ou encargos do banco.
+  static const _feeOperations = {
+    'TARIFA',
+    'PACOTE_TARIFA_SERVICOS',
+    'TARIFA_SERVICOS_AVULSOS',
+    'ENCARGOS_JUROS_CHEQUE_ESPECIAL',
+  };
+
+  /// Operações do Open Finance de investimento.
+  static const _investmentOperations = {
+    'RESGATE_APLIC_FINANCEIRA',
+    'RENDIMENTO_APLIC_FINANCEIRA',
+  };
+
+  /// Descrições de tarifas e encargos, nas duas contas.
+  static const _feeTerms = [
+    'tarifa',
+    'tarifas',
+    'anuidade',
+    'iof',
+    'juros',
+    'encargo',
+    'encargos',
+    'cesta de servicos',
+    'pacote de servicos',
+  ];
+
+  /// Na fatura, "taxa" e "multa" são do banco; na conta corrente podem ser
+  /// gastos de verdade (taxa de condomínio, multa de trânsito).
+  static const _cardFeeTerms = ['taxa', 'taxas', 'multa'];
+
+  /// Categorias do Pluggy (em inglês) de tarifas.
+  static const _feeCategories = [
+    'bank fees',
+    'account fees',
+    'credit card fees',
+  ];
+
+  /// Descrições de aplicações, nos nomes que os bancos usam.
+  static const _investmentTerms = [
+    'aplicacao',
+    'aplicacoes',
+    'aplic',
+    'investimento',
+    'investimentos',
+    'investido',
+    'invest',
+    'nuinvest',
+    'rdb',
+    'cdb',
+    'lci',
+    'lca',
+    'tesouro direto',
+    'caixinha',
+    'caixinhas',
+    'dinheiro guardado',
+    'cofrinho',
+    'cofrinhos',
+    'porquinho',
+    'poupanca',
+  ];
+
+  /// Categorias do Pluggy (em inglês) de investimento: a de primeiro nível
+  /// e as de baixo, para quando só a da transação é conhecida.
+  static const _investmentCategories = [
+    'investments',
+    'investment',
+    'fixed income',
+    'variable income',
+    'mutual funds',
+  ];
 
   /// Créditos na fatura. `PAGAMENTO` não entra aqui de propósito: nos
   /// cartões do Open Finance ele marca as compras.
@@ -101,18 +315,24 @@ abstract final class OpenFinanceExpenseRules {
 
   /// Classifica um item da fatura; [purchaseSign] vem de [cardPurchaseSign].
   ///
-  /// O tipo e a descrição mandam; sem pista neles, vale o sinal: do lado das
-  /// compras é compra, do outro lado é crédito. Um crédito com
-  /// `operationType` `PAGAMENTO` (banco que não usa `PAGAMENTO_FATURA`) é o
-  /// pagamento da fatura.
+  /// O tipo, a descrição e a [category] mandam; sem pista neles, vale o
+  /// sinal: do lado das compras é compra, do outro lado é crédito. Um
+  /// crédito com `operationType` `PAGAMENTO` (banco que não usa
+  /// `PAGAMENTO_FATURA`) é o pagamento da fatura. A tarifa e a devolução
+  /// dela ("IOF de volta", "Estorno de anuidade") são as duas [fee]: ficam
+  /// juntas fora das despesas.
   static OpenFinanceCardItemKind cardItemKind(
     OpenFinanceTransaction transaction,
-    int purchaseSign,
-  ) {
-    if (_ignoredOperations.contains(transaction.operationType)) {
+    int purchaseSign, [
+    OpenFinanceCategory? category,
+  ]) {
+    if (_feeOperations.contains(transaction.operationType)) {
       return OpenFinanceCardItemKind.fee;
     }
     if (isBillPayment(transaction)) return OpenFinanceCardItemKind.payment;
+    if (isFee(transaction, category, onCard: true)) {
+      return OpenFinanceCardItemKind.fee;
+    }
     if (isCardCredit(transaction)) return OpenFinanceCardItemKind.refund;
     if (transaction.amount * purchaseSign > 0) {
       return OpenFinanceCardItemKind.purchase;
@@ -121,6 +341,56 @@ abstract final class OpenFinanceExpenseRules {
         ? OpenFinanceCardItemKind.payment
         : OpenFinanceCardItemKind.refund;
   }
+
+  /// Tarifa ou encargo do banco (anuidade, juros, IOF…), pelo tipo da
+  /// operação, pela categoria ou pela descrição. [onCard]: item da fatura,
+  /// onde "taxa" e "multa" também são do banco.
+  static bool isFee(
+    OpenFinanceTransaction transaction,
+    OpenFinanceCategory? category, {
+    bool onCard = false,
+  }) {
+    if (_feeOperations.contains(transaction.operationType)) return true;
+    final categoryText = _categoryText(transaction, category);
+    if (_feeCategories.any((term) => containsWord(categoryText, term))) {
+      return true;
+    }
+    final description = normalizeForMatching(transaction.description);
+    return [
+      ..._feeTerms,
+      if (onCard) ..._cardFeeTerms,
+    ].any((term) => containsWord(description, term));
+  }
+
+  /// Aplicação, resgate ou outro movimento de investimento, pelo tipo da
+  /// operação, pela categoria ou pela descrição.
+  static bool isInvestment(
+    OpenFinanceTransaction transaction,
+    OpenFinanceCategory? category,
+  ) {
+    if (_investmentOperations.contains(transaction.operationType)) {
+      return true;
+    }
+    final categoryText = _categoryText(transaction, category);
+    if (_investmentCategories.any((term) => containsWord(categoryText, term))) {
+      return true;
+    }
+    final description = normalizeForMatching(transaction.description);
+    return _investmentTerms.any((term) => containsWord(description, term));
+  }
+
+  /// A categoria do Pluggy (a de cima, a da transação e a que veio nela),
+  /// pronta para comparar.
+  static String _categoryText(
+    OpenFinanceTransaction transaction,
+    OpenFinanceCategory? category,
+  ) => normalizeForMatching(
+    [
+      category?.rootDescription,
+      category?.description,
+      transaction.category,
+    ].nonNulls.join(' | '),
+  );
 
   /// Final do cartão usado na compra: o do virtual ou adicional, quando o
   /// Pluggy manda; senão, o da conta.
@@ -158,43 +428,49 @@ abstract final class OpenFinanceExpenseRules {
     return credits == 0 ? 1 : -credits;
   }
 
+  /// Total dos itens do cartão como na fatura atual do banco: compras e
+  /// tarifas, menos estornos e [earlyPayments]; o pagamento da fatura
+  /// anterior fica de fora. É o número que tem que bater com o total que o
+  /// banco informa — mesmo não virando despesa, as tarifas estão na fatura.
+  static double cardItemsTotal(
+    List<OpenFinanceTransaction> transactions, {
+    Map<String, double> earlyPayments = const {},
+  }) {
+    final purchaseSign = cardPurchaseSign(transactions);
+    var total = 0.0;
+    for (final transaction in transactions) {
+      if (transaction.amount == 0) continue;
+      final kind = cardItemKind(transaction, purchaseSign);
+      total += kind == OpenFinanceCardItemKind.payment
+          ? -(earlyPayments[transaction.id] ?? 0)
+          : billAmount(transaction, kind, purchaseSign);
+    }
+    return total;
+  }
+
   /// Descrições de saídas da conta que não são gastos.
   static const _accountNonExpenseTerms = [
     'fatura',
-    'aplicacao',
-    'investimento',
     'transferencia entre contas',
   ];
 
   /// Categorias do Pluggy (em inglês) que não são gastos na conta corrente.
   static const _accountNonExpenseCategories = [
     'same person transfer',
-    'investments',
     'credit card',
   ];
 
-  static bool _isExpense(
-    OpenFinanceAccount account,
+  static bool _isAccountExpense(
     OpenFinanceTransaction transaction,
     OpenFinanceCategory? category,
-    int purchaseSign,
   ) {
-    if (account.isCreditCard) {
-      return cardItemKind(transaction, purchaseSign) ==
-          OpenFinanceCardItemKind.purchase;
-    }
-    if (_ignoredOperations.contains(transaction.operationType)) return false;
     if (transaction.amount >= 0) return false;
     if (transaction.operationType == 'PAGAMENTO_FATURA') return false;
     if (transaction.isSamePersonTransfer) return false;
+    if (isFee(transaction, category)) return false;
+    if (isInvestment(transaction, category)) return false;
 
-    final categoryText = normalizeForMatching(
-      [
-        category?.rootDescription,
-        category?.description,
-        transaction.category,
-      ].nonNulls.join(' | '),
-    );
+    final categoryText = _categoryText(transaction, category);
     if (_accountNonExpenseCategories.any(categoryText.contains)) return false;
 
     final description = normalizeForMatching(transaction.description);
@@ -207,14 +483,18 @@ abstract final class OpenFinanceExpenseRules {
     OpenFinanceAccount account,
     OpenFinanceTransaction transaction,
     OpenFinanceCategory? category,
+    double value,
   ) {
     return ExternalExpense(
       externalId: transaction.id,
       description: itemDescription(transaction, category),
-      value: transaction.accountAmount.abs(),
-      category: lemeCategory(
-        root: category?.rootDescription ?? transaction.category,
-        leaf: category?.description ?? transaction.category,
+      value: value,
+      category: _cardSafeCategory(
+        account,
+        lemeCategory(
+          root: category?.rootDescription ?? transaction.category,
+          leaf: category?.description ?? transaction.category,
+        ),
       ),
       paymentMethod: account.isCreditCard
           ? 'CREDIT_CARD'
@@ -228,19 +508,29 @@ abstract final class OpenFinanceExpenseRules {
     );
   }
 
-  /// Descrição do item com a parcela, ex.: "MAGALU (2/10)".
+  /// Compra no cartão não é aplicação: o Pluggy às vezes põe uma parcela
+  /// em "Fixed income" (investimento), e ela iria para os investimentos do
+  /// Leme.
+  static String _cardSafeCategory(OpenFinanceAccount account, String category) =>
+      account.isCreditCard && category == 'INVESTMENTS' ? 'OTHERS' : category;
+
+  static final _installmentInDescription = RegExp(r'\d{1,3}/\d{1,3}\s*$');
+
+  /// Descrição do item com a parcela, ex.: "MAGALU (2/10)". Se o banco já
+  /// escreve a parcela na descrição ("Shopee *Loja 4/5"), fica como está.
   static String itemDescription(
     OpenFinanceTransaction transaction, [
     OpenFinanceCategory? category,
   ]) {
-    final installment =
-        (transaction.totalInstallments ?? 0) > 1 &&
-            transaction.installmentNumber != null
-        ? ' (${transaction.installmentNumber}/${transaction.totalInstallments})'
-        : '';
     final description = transaction.description.isEmpty
         ? (category?.label ?? 'Gasto no Open Finance')
         : transaction.description;
+    final installment =
+        (transaction.totalInstallments ?? 0) > 1 &&
+            transaction.installmentNumber != null &&
+            !_installmentInDescription.hasMatch(description)
+        ? ' (${transaction.installmentNumber}/${transaction.totalInstallments})'
+        : '';
     return '$description$installment';
   }
 
