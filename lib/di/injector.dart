@@ -125,6 +125,12 @@ import 'package:finance_app_mobile/features/open_finance/presentation/controller
 import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_sync_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_accounts_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_login_controller.dart';
+import 'package:finance_app_mobile/features/push_notifications/data/datasources/device_remote_datasource.dart';
+import 'package:finance_app_mobile/features/push_notifications/data/datasources/push_messaging_datasource.dart';
+import 'package:finance_app_mobile/features/push_notifications/data/repositories/device_repository_impl.dart';
+import 'package:finance_app_mobile/features/push_notifications/domain/repositories/device_repository.dart';
+import 'package:finance_app_mobile/features/push_notifications/domain/usecases/device_usecases.dart';
+import 'package:finance_app_mobile/features/push_notifications/presentation/controllers/push_notifications_controller.dart';
 
 final injector = GetIt.instance;
 
@@ -902,6 +908,47 @@ Future<void> initializeDependencies() async {
         injector<GetLinkedBanksUseCase>(),
         injector<LinkOpenFinanceItemUseCase>(),
         injector<UnlinkOpenFinanceItemUseCase>(),
+      ),
+    );
+  }
+
+  // Push (Firebase Cloud Messaging): a API avisa dos gastos novos do Open
+  // Finance. Sem o Firebase no .env, fica desligado.
+  if (!injector.isRegistered<PushMessagingDataSource>()) {
+    injector.registerLazySingleton<PushMessagingDataSource>(
+      FirebasePushMessagingDataSource.new,
+    );
+  }
+  if (!injector.isRegistered<DeviceRemoteDataSource>()) {
+    injector.registerLazySingleton<DeviceRemoteDataSource>(
+      () => DeviceRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<DeviceRepository>()) {
+    injector.registerLazySingleton<DeviceRepository>(
+      () => DeviceRepositoryImpl(injector<DeviceRemoteDataSource>()),
+    );
+  }
+  if (!injector.isRegistered<RegisterDeviceUseCase>()) {
+    injector.registerLazySingleton<RegisterDeviceUseCase>(
+      () => RegisterDeviceUseCase(injector<DeviceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<UnregisterDeviceUseCase>()) {
+    injector.registerLazySingleton<UnregisterDeviceUseCase>(
+      () => UnregisterDeviceUseCase(injector<DeviceRepository>()),
+    );
+  }
+  // Singleton: guarda o token do aparelho e as mensagens com o app aberto.
+  if (!injector.isRegistered<PushNotificationsController>()) {
+    injector.registerLazySingleton<PushNotificationsController>(
+      () => PushNotificationsController(
+        injector<PushMessagingDataSource>(),
+        injector<RegisterDeviceUseCase>(),
+        injector<UnregisterDeviceUseCase>(),
       ),
     );
   }
