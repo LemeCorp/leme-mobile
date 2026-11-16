@@ -2,233 +2,183 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_local_datasource.dart';
 import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_remote_datasource.dart';
 import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_repository_impl.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_account.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_credentials.dart';
-import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_sync.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_statement.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/repositories/open_finance_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _credentials = OpenFinanceCredentials(
-  clientId: 'client-1',
-  clientSecret: 'secret-1',
-);
+const _base = '/users/user-1/open-finance';
 
-Map<String, dynamic> _checkingJson(String itemId) => {
-  'id': 'acc-$itemId-checking',
-  'itemId': itemId,
-  'type': 'BANK',
-  'subtype': 'CHECKING_ACCOUNT',
-  'name': 'Conta Corrente',
-  'marketingName': 'NuConta',
-  'number': '1234567-8',
-  'balance': 1520.75,
-  'currencyCode': 'BRL',
-  'updatedAt': '2026-11-10T08:00:00.000Z',
-  'bankData': {'transferNumber': '0001/1234567-8', 'closingBalance': 1520.75},
-};
-
-Map<String, dynamic> _creditJson(String itemId) => {
-  'id': 'acc-$itemId-credit',
-  'itemId': itemId,
-  'type': 'CREDIT',
-  'subtype': 'CREDIT_CARD',
-  'name': 'Mastercard Black',
-  'marketingName': null,
-  'number': '4321',
-  'balance': 830.1,
-  'currencyCode': 'BRL',
-  'owner': 'LUCAS TESTE',
-  'creditData': {
-    'level': 'BLACK',
-    'brand': 'MASTERCARD',
-    'balanceCloseDate': '2026-11-03',
-    'balanceDueDate': '2026-11-10T00:00:00.000Z',
-    'creditLimit': 5000,
-    'availableCreditLimit': 4169.9,
-    'minimumPayment': 124.52,
-    'isLimitFlexible': false,
-    'status': 'ACTIVE',
-    'holderType': 'MAIN',
-  },
-};
-
-Map<String, dynamic> _transactionJson(String id, double amount) => {
-  'id': id,
-  'accountId': 'acc-1',
-  'description': 'IFOOD *RESTAURANTE',
-  'amount': amount,
-  'date': '2026-11-10T00:00:00.000Z',
-  'type': amount > 0 ? 'CREDIT' : 'DEBIT',
-  'status': 'PENDING',
-  'categoryId': '11010000',
-  'category': 'Restaurants',
-  'operationType': 'PIX',
-  'paymentData': {
-    'paymentMethod': 'PIX',
-    'payer': {
-      'documentNumber': {'type': 'CPF', 'value': '123.456.789-00'},
+final _bankJson = {
+  'itemId': 'item-1',
+  'name': 'Nubank',
+  'connectorName': 'MeuPluggy',
+  'primaryColor': '820ad1',
+  'status': 'UPDATED',
+  'lastUpdatedAt': '2026-11-12T09:30:00.000Z',
+  'accounts': [
+    {
+      'id': 'acc-checking',
+      'itemId': 'item-1',
+      'type': 'CHECKING',
+      'name': 'Conta Corrente',
+      'marketingName': 'NuConta',
+      'displayName': 'NuConta',
+      'productName': 'NuConta',
+      'number': '1234567-8',
+      'lastDigits': '5678',
+      'balance': 1520.75,
+      'currencyCode': 'BRL',
+      'updatedAt': '2026-11-10T08:00:00.000Z',
+      'canSync': true,
+      'bankData': {
+        'transferNumber': '0001/1234567-8',
+        'closingBalance': 1520.75,
+      },
+      'creditData': null,
+      'raw': {'id': 'acc-checking', 'subtype': 'CHECKING_ACCOUNT'},
     },
-    'receiver': {
-      'documentNumber': {'type': 'CNPJ', 'value': '12.345.678/0001-90'},
+    {
+      'id': 'acc-credit',
+      'itemId': 'item-1',
+      'type': 'CREDIT_CARD',
+      'name': 'ultraviolet-black',
+      'marketingName': null,
+      'displayName': 'ultraviolet-black',
+      'productName': 'Ultraviolet Black',
+      'number': '4321',
+      'lastDigits': '4321',
+      'balance': 830.1,
+      'owner': 'LUCAS TESTE',
+      'canSync': true,
+      'bankData': null,
+      'creditData': {
+        'level': 'BLACK',
+        'brand': 'MASTERCARD',
+        'balanceCloseDate': '2026-11-03',
+        'balanceDueDate': '2026-11-10',
+        'creditLimit': 5000,
+        'availableCreditLimit': 4169.9,
+        'usedCreditLimit': 830.1,
+        'minimumPayment': 124.52,
+        'isLimitFlexible': false,
+        'status': 'ACTIVE',
+        'holderType': 'MAIN',
+      },
+      'raw': {'id': 'acc-credit'},
     },
-  },
-  'creditCardMetadata': {'installmentNumber': 2, 'totalInstallments': 3},
+  ],
 };
 
-/// Servidor do Pluggy em memória: só aceita tokens que ele mesmo emitiu.
-class _FakePluggy implements HttpClientAdapter {
+final _statementJson = {
+  'from': '2026-10-28',
+  'to': '2026-11-26',
+  'fetchedFrom': '2026-10-27',
+  'fetchedCount': 52,
+  'billTotal': null,
+  'purchases': 5739.17,
+  'refunds': 86.98,
+  'earlyPayments': 245,
+  'fees': 0,
+  'payments': 7169.71,
+  'total': 5407.19,
+  'expensesTotal': 5407.19,
+  'leftOutInstallments': 0,
+  'items': [
+    {
+      'id': 'nu-01',
+      'date': '2026-11-14',
+      'description': 'Compra 01',
+      'kind': 'PURCHASE',
+      'value': 88,
+      'billValue': 88,
+      'cardDigits': '8841',
+      'isVirtualCard': false,
+    },
+    {
+      'id': 'nu-10',
+      'date': '2026-11-10',
+      'description': 'Pagamento recebido',
+      'kind': 'EARLY_PAYMENT',
+      'value': 150,
+      'billValue': -150,
+      'cardDigits': '8841',
+      'isVirtualCard': false,
+    },
+  ],
+  'diagnostics': {'fetched': 52},
+  'billCsv': 'date,title,amount',
+};
+
+/// API do Leme em memória: responde às rotas do Open Finance.
+class _FakeLemeApi implements HttpClientAdapter {
   final requests = <RequestOptions>[];
-  final items = <String, List<Map<String, dynamic>>>{};
-  final validKeys = <String>{};
-  int issued = 0;
-  bool rejectCredentials = false;
 
-  /// Recusa todo token, até os recém-emitidos.
-  bool rejectKeys = false;
+  /// Resposta para o próximo pedido, no lugar da padrão da rota.
+  (int, Object?)? next;
 
-  /// Sem internet: nenhuma requisição chega ao Pluggy.
+  /// Sem internet: nenhuma requisição chega à API.
   bool offline = false;
 
-  Iterable<RequestOptions> get authRequests =>
-      requests.where((request) => request.path == '/auth');
-
   (int, Object?) _handle(RequestOptions request) {
-    if (request.path == '/auth') {
-      if (rejectCredentials) {
-        return (
-          401,
-          {
-            'code': 401,
-            'codeDescription': 'CLIENT_KEYS_UNAUTHORIZED',
-            'message': 'Unauthorized',
-          },
-        );
-      }
-      final key = 'api-key-${++issued}';
-      validKeys.add(key);
-      return (200, {'apiKey': key});
+    final path = request.path;
+    if (path == '$_base/session') return (200, {'clientId': 'client-1'});
+    if (path == '$_base/banks' && request.method == 'GET') {
+      return (200, [_bankJson]);
     }
-    if (rejectKeys || !validKeys.contains(request.headers['X-API-KEY'])) {
-      return (401, {'code': 401, 'message': 'Unauthorized'});
-    }
-    if (request.path.startsWith('/items/')) {
-      final id = request.path.substring('/items/'.length);
-      if (!items.containsKey(id)) {
-        return (
-          404,
-          {
-            'code': 404,
-            'codeDescription': 'ITEM_NOT_FOUND',
-            'message': 'Item not found',
-          },
-        );
-      }
+    if (path == '$_base/banks') return (201, _bankJson);
+    if (path.startsWith('$_base/banks/')) return (204, null);
+    if (path.endsWith('/sync-settings')) {
       return (
         200,
         {
-          'id': id,
-          'status': 'UPDATED',
-          'lastUpdatedAt': '2026-11-12T09:30:00.000Z',
-          'connector': {
-            'id': 200,
-            'name': 'MeuPluggy',
-            'primaryColor': 'ef294b',
-          },
+          'enabled': request.method == 'PUT'
+              ? (request.data as Map)['enabled']
+              : true,
+          'lastSyncAt': '2026-11-14T13:00:00.000Z',
+          'lastImported': 3,
+          'cardId': 'card-1',
+          'cardName': 'Ultraviolet Black',
+          'periodFrom': '2026-10-28',
+          'periodTo': '2026-11-26',
+          'linkedCards': ['Ultraviolet Black •••• 8841'],
         },
       );
     }
-    if (request.path == '/accounts') {
-      final results = items[request.queryParameters['itemId']] ?? [];
+    if (path.endsWith('/statement')) return (200, _statementJson);
+    if (path == '$_base/sync') {
       return (
         200,
         {
-          'total': results.length,
-          'totalPages': 1,
-          'page': 1,
-          'results': results,
-        },
-      );
-    }
-    if (request.path == '/v2/transactions') {
-      // Duas páginas: a primeira manda o cursor da segunda.
-      final second = request.queryParameters['after'] == 'pagina 2';
-      return (
-        200,
-        {
-          'results': [
-            second
-                ? _transactionJson('tx-2', -35)
-                : _transactionJson('tx-1', 42.9),
-          ],
-          'next': second
-              ? null
-              : '?accountId=${request.queryParameters['accountId']}&after=pagina%202',
-        },
-      );
-    }
-    if (request.path == '/bills') {
-      return (
-        200,
-        {
-          'page': 1,
-          'totalPages': 1,
-          'total': 2,
-          'results': [
+          'imported': 3,
+          'accounts': [
             {
-              'id': 'bill-aberta',
-              'dueDate': '2026-12-10T00:00:00.000Z',
-              'totalAmount': 830.1,
-              'totalAmountCurrencyCode': 'BRL',
-              'financeCharges': <Object?>[],
-              'payments': <Object?>[],
+              'accountId': 'acc-credit',
+              'imported': 3,
+              'synced': 46,
+              'found': 52,
+              'from': '2026-10-28',
+              'to': '2026-11-26',
+              'error': null,
             },
             {
-              'id': 'bill-nov',
-              'dueDate': '2026-11-10T00:00:00.000Z',
-              'billClosingDate': '2026-11-03T00:00:00.000Z',
-              'totalAmount': 1083.31,
-              'totalAmountCurrencyCode': 'BRL',
-              'minimumPaymentAmount': 162.49,
-              'financeCharges': [
-                {'id': 'iof', 'type': 'IOF', 'amount': 3.12},
-              ],
-              'payments': <Object?>[],
+              'accountId': 'acc-checking',
+              'imported': 0,
+              'synced': 0,
+              'found': 0,
+              'from': '2026-11-01',
+              'to': '2026-11-30',
+              'error': 'Não foi possível buscar as transações.',
             },
           ],
         },
       );
     }
-    if (request.path == '/categories') {
-      final page = request.queryParameters['page'] as int? ?? 1;
-      return (
-        200,
-        {
-          'page': page,
-          'totalPages': 2,
-          'total': 2,
-          'results': [
-            page == 1
-                ? {
-                    'id': '11000000',
-                    'description': 'Food and drinks',
-                    'descriptionTranslated': 'Alimentação',
-                  }
-                : {
-                    'id': '11010000',
-                    'description': 'Restaurants',
-                    'descriptionTranslated': 'Restaurantes',
-                    'parentId': '11000000',
-                    'parentDescription': 'Food and drinks',
-                  },
-          ],
-        },
-      );
-    }
-    return (404, {'code': 404, 'message': 'Not found'});
+    return (404, {'message': 'Not found'});
   }
 
   @override
@@ -244,9 +194,10 @@ class _FakePluggy implements HttpClientAdapter {
       );
     }
     requests.add(options);
-    final (status, body) = _handle(options);
+    final (status, body) = next ?? _handle(options);
+    next = null;
     return ResponseBody.fromString(
-      jsonEncode(body),
+      body == null ? '' : jsonEncode(body),
       status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -259,479 +210,184 @@ class _FakePluggy implements HttpClientAdapter {
 }
 
 void main() {
-  late _FakePluggy pluggy;
-  late DateTime now;
+  late _FakeLemeApi api;
   late OpenFinanceRepositoryImpl repository;
-  const storage = FlutterSecureStorage();
-
-  OpenFinanceRepositoryImpl buildRepository() {
-    final dio = Dio(BaseOptions(baseUrl: OpenFinanceRemoteDataSource.baseUrl))
-      ..httpClientAdapter = pluggy;
-    return OpenFinanceRepositoryImpl(
-      OpenFinanceRemoteDataSource(dio),
-      OpenFinanceLocalDataSource(storage),
-      now: () => now,
-    );
-  }
-
-  Future<Map<String, dynamic>?> cachedApiKey() async {
-    final raw = await storage.read(key: OpenFinanceLocalDataSource.apiKeyKey);
-    return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
-  }
-
-  Future<Map<String, dynamic>?> savedCredentials() async {
-    final raw = await storage.read(
-      key: OpenFinanceLocalDataSource.credentialsKey,
-    );
-    return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
-  }
-
-  Future<List<dynamic>?> savedItemIds() async {
-    final raw = await storage.read(
-      key: '${OpenFinanceLocalDataSource.itemIdsKeyPrefix}client-1',
-    );
-    return raw == null ? null : jsonDecode(raw) as List<dynamic>;
-  }
 
   setUp(() {
-    FlutterSecureStorage.setMockInitialValues({});
-    pluggy = _FakePluggy()
-      ..items['item-1'] = [_checkingJson('item-1'), _creditJson('item-1')]
-      ..items['item-2'] = [_checkingJson('item-2')];
-    now = DateTime.utc(2026, 11, 13, 12);
-    repository = buildRepository();
-  });
-
-  group('authenticate', () {
-    test(
-      'troca Client ID e Client Secret por um token e guarda em cache',
-      () async {
-        final result = await repository.authenticate(_credentials);
-
-        expect(result.isRight(), isTrue);
-        final auth = pluggy.authRequests.single;
-        expect(auth.method, 'POST');
-        expect(auth.data, {'clientId': 'client-1', 'clientSecret': 'secret-1'});
-        expect(await cachedApiKey(), {
-          'apiKey': 'api-key-1',
-          'clientId': 'client-1',
-          'expiresAt': '2026-11-13T14:00:00.000Z',
-        });
-      },
-    );
-
-    test(
-      'credenciais recusadas viram mensagem em português, sem cache',
-      () async {
-        pluggy.rejectCredentials = true;
-
-        final result = await repository.authenticate(_credentials);
-
-        final failure = result.getLeft().toNullable()!;
-        expect(failure.message, 'Client ID ou Client Secret inválidos.');
-        expect(failure.code, 'CLIENT_KEYS_UNAUTHORIZED');
-        expect(failure.statusCode, 401);
-        expect(await cachedApiKey(), isNull);
-        expect(await savedCredentials(), isNull);
-      },
-    );
-
-    test('guarda o login no aparelho para entrar sozinho depois', () async {
-      await repository.authenticate(_credentials);
-
-      expect(await savedCredentials(), {
-        'clientId': 'client-1',
-        'clientSecret': 'secret-1',
-      });
-    });
-  });
-
-  group('sessão guardada', () {
-    test('ao reabrir o app, retoma o login e usa o token do cache', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-
-      final reopened = buildRepository();
-      final restored = await reopened.restoreSession();
-      final banks = await reopened.getLinkedBanks();
-
-      expect(restored.toNullable()?.clientId, 'client-1');
-      expect(restored.toNullable()?.clientSecret, 'secret-1');
-      expect(banks.getOrElse((f) => fail(f.message)).single.itemId, 'item-1');
-      expect(pluggy.authRequests, hasLength(1));
-    });
-
-    test('token vencido é renovado sozinho com o login guardado', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-      now = now.add(const Duration(hours: 3));
-
-      final banks = await buildRepository().getLinkedBanks();
-
-      expect(banks.isRight(), isTrue);
-      expect(pluggy.authRequests, hasLength(2));
-      expect(pluggy.authRequests.last.data, {
-        'clientId': 'client-1',
-        'clientSecret': 'secret-1',
-      });
-    });
-
-    test(
-      'Pluggy recusa o login guardado: a sessão acaba, os bancos ficam',
-      () async {
-        await repository.authenticate(_credentials);
-        await repository.linkItem('item-1');
-        now = now.add(const Duration(hours: 3));
-        pluggy.rejectCredentials = true;
-
-        final result = await repository.getLinkedBanks();
-
-        expect(
-          result.getLeft().toNullable()!.code,
-          OpenFinanceRepository.sessionExpiredCode,
-        );
-        expect(await savedCredentials(), isNull);
-        expect(await cachedApiKey(), isNull);
-        expect(await savedItemIds(), ['item-1']);
-        expect((await repository.restoreSession()).isLeft(), isTrue);
-      },
-    );
-
-    test('token recusado mesmo depois de renovado encerra a sessão', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-      pluggy.rejectKeys = true;
-
-      final result = await repository.getLinkedBanks();
-
-      expect(
-        result.getLeft().toNullable()!.code,
-        OpenFinanceRepository.sessionExpiredCode,
-      );
-      expect(await savedCredentials(), isNull);
-    });
-
-    test('sem internet, o login continua guardado', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-      now = now.add(const Duration(hours: 3));
-      pluggy.offline = true;
-
-      final result = await repository.getLinkedBanks();
-
-      final failure = result.getLeft().toNullable()!;
-      expect(failure.code, isNot(OpenFinanceRepository.sessionExpiredCode));
-      expect(failure.message, contains('Sem conexão'));
-      expect(await savedCredentials(), isNotNull);
-    });
-
-    test(
-      'o logout do app, que apaga o armazenamento, encerra a sessão',
-      () async {
-        await repository.authenticate(_credentials);
-        await storage.deleteAll();
-
-        final result = await repository.getLinkedBanks();
-
-        expect(
-          result.getLeft().toNullable()!.code,
-          OpenFinanceRepository.sessionExpiredCode,
-        );
-      },
+    FlutterSecureStorage.setMockInitialValues({'user_id': 'user-1'});
+    api = _FakeLemeApi();
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000/api'))
+      ..httpClientAdapter = api;
+    repository = OpenFinanceRepositoryImpl(
+      OpenFinanceRemoteDataSource(dio, const FlutterSecureStorage()),
     );
   });
 
-  group('linkItem', () {
-    test('usa o token do cache, sem chamar /auth de novo', () async {
-      await repository.authenticate(_credentials);
-
-      await repository.linkItem('item-1');
-
-      expect(pluggy.authRequests, hasLength(1));
-      final dataRequests = pluggy.requests.where((r) => r.path != '/auth');
-      expect(dataRequests.map((r) => r.path), ['/items/item-1', '/accounts']);
-      expect(
-        dataRequests.map((r) => r.headers['X-API-KEY']),
-        everyElement('api-key-1'),
-      );
-      expect(dataRequests.last.queryParameters, {'itemId': 'item-1'});
-    });
-
-    test('agrupa as contas no banco, com o conector e tudo da conta', () async {
-      await repository.authenticate(_credentials);
-
-      final bank = (await repository.linkItem(
-        'item-1',
-      )).getOrElse((failure) => fail(failure.message));
-
-      expect(bank.itemId, 'item-1');
-      // Pelo MeuPluggy, o banco sai das contas ("NuConta").
-      expect(bank.name, 'Nubank');
-      expect(bank.connectorName, 'MeuPluggy');
-      expect(bank.primaryColor, '820ad1');
-      expect(bank.status, 'UPDATED');
-      expect(bank.lastUpdatedAt, DateTime.utc(2026, 11, 12, 9, 30));
-      expect(bank.accountsBalance, 1520.75);
-      expect(bank.creditCardsBalance, 830.1);
-
-      final [checking, credit] = bank.accounts;
-      expect(checking.displayName, 'NuConta');
-      expect(checking.name, 'Conta Corrente');
-      expect(checking.type, OpenFinanceAccountType.checking);
-      expect(checking.number, '1234567-8');
-      expect(checking.updatedAt, DateTime.utc(2026, 11, 10, 8));
-      expect(checking.bankData?.transferNumber, '0001/1234567-8');
-      expect(checking.bankData?.closingBalance, 1520.75);
-      expect(checking.raw['subtype'], 'CHECKING_ACCOUNT');
-
-      expect(credit.displayName, 'Mastercard Black');
-      expect(credit.type, OpenFinanceAccountType.creditCard);
-      expect(credit.lastDigits, '4321');
-      expect(credit.owner, 'LUCAS TESTE');
-      final creditData = credit.creditData!;
-      expect(creditData.brand, 'MASTERCARD');
-      expect(creditData.level, 'BLACK');
-      expect(creditData.minimumPayment, 124.52);
-      expect(creditData.usedCreditLimit, closeTo(830.1, 0.001));
-      // Dias, não instantes: não podem voltar um dia no fuso do Brasil.
-      expect(creditData.balanceCloseDate, DateTime(2026, 11, 3));
-      expect(creditData.balanceDueDate, DateTime(2026, 11, 10));
-
-      expect(await savedItemIds(), ['item-1']);
-    });
-
-    test('token vencido é renovado antes da consulta', () async {
-      await repository.authenticate(_credentials);
-      now = now.add(const Duration(hours: 2));
-
-      final result = await repository.linkItem('item-1');
-
-      expect(result.isRight(), isTrue);
-      expect(pluggy.authRequests, hasLength(2));
-      expect(pluggy.requests.last.headers['X-API-KEY'], 'api-key-2');
-      expect((await cachedApiKey())!['apiKey'], 'api-key-2');
-    });
-
-    test(
-      'token recusado pelo Pluggy é renovado e a consulta, repetida',
-      () async {
-        await repository.authenticate(_credentials);
-        pluggy.validKeys.clear();
-
-        final result = await repository.linkItem('item-1');
-
-        expect(result.isRight(), isTrue);
-        expect(pluggy.authRequests, hasLength(2));
-      },
-    );
-
-    test('banco que não existe no Pluggy não é guardado', () async {
-      await repository.authenticate(_credentials);
-
-      final result = await repository.linkItem('nao-existe');
-
-      final failure = result.getLeft().toNullable()!;
-      expect(
-        failure.message,
-        'Banco vinculado não encontrado. Confira o ID no Pluggy.',
-      );
-      expect(failure.code, 'ITEM_NOT_FOUND');
-      expect(await savedItemIds(), isNull);
-    });
-
-    test('banco ainda sem contas não é guardado', () async {
-      pluggy.items['item-vazio'] = [];
-      await repository.authenticate(_credentials);
-
-      final result = await repository.linkItem('item-vazio');
-
-      expect(
-        result.getLeft().toNullable()!.code,
-        OpenFinanceRepository.noAccountsCode,
-      );
-      expect(await savedItemIds(), isNull);
-    });
-  });
-
-  group('getLinkedBanks', () {
-    test('traz cada banco guardado com as suas contas', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-      await repository.linkItem('item-2');
-
-      final banks = (await repository.getLinkedBanks()).getOrElse(
-        (failure) => fail(failure.message),
-      );
-
-      expect(banks.map((bank) => bank.itemId), ['item-1', 'item-2']);
-      expect(banks.first.accounts.map((account) => account.id), [
-        'acc-item-1-checking',
-        'acc-item-1-credit',
-      ]);
-      expect(banks.last.accounts.map((account) => account.id), [
-        'acc-item-2-checking',
-      ]);
-    });
-
-    test('esquece o banco que sumiu do Pluggy', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-      await repository.linkItem('item-2');
-      pluggy.items.remove('item-1');
-
-      final banks = (await repository.getLinkedBanks()).getOrElse(
-        (failure) => fail(failure.message),
-      );
-
-      expect(banks.map((bank) => bank.itemId), ['item-2']);
-      expect(await savedItemIds(), ['item-2']);
-    });
-
-    test('os bancos guardados são de cada Client ID', () async {
-      await repository.authenticate(_credentials);
-      await repository.linkItem('item-1');
-
-      await repository.authenticate(
-        const OpenFinanceCredentials(clientId: 'client-2', clientSecret: 's'),
-      );
-      final banks = (await repository.getLinkedBanks()).getOrElse(
-        (failure) => fail(failure.message),
-      );
-
-      expect(banks, isEmpty);
-    });
-
-    test('sem login, pede para entrar de novo', () async {
-      final result = await repository.getLinkedBanks();
-
-      expect(
-        result.getLeft().toNullable()!.code,
-        OpenFinanceRepository.sessionExpiredCode,
-      );
-      expect(pluggy.requests, isEmpty);
-    });
-  });
-
-  test('unlinkItem tira o banco da lista guardada', () async {
-    await repository.authenticate(_credentials);
-    await repository.linkItem('item-1');
-    await repository.linkItem('item-2');
-
-    final result = await repository.unlinkItem('item-1');
-
-    expect(result.isRight(), isTrue);
-    expect(await savedItemIds(), ['item-2']);
-  });
-
-  group('transações e categorias', () {
-    test('busca as transações do mês pelo /v2, seguindo o cursor', () async {
-      await repository.authenticate(_credentials);
-
-      final transactions = (await repository.getTransactions(
-        'acc-1',
-        from: DateTime(2026, 11),
-        to: DateTime(2026, 11, 14),
-      )).getOrElse((f) => fail(f.message));
-
-      expect(transactions.map((t) => t.id), ['tx-1', 'tx-2']);
-      final requests = pluggy.requests.where(
-        (r) => r.path == '/v2/transactions',
-      );
-      expect(requests.first.queryParameters, {
-        'accountId': 'acc-1',
-        'dateFrom': '2026-11-01',
-        'dateTo': '2026-11-14',
-      });
-      // Só o valor de `after`, decodificado, nunca o `next` inteiro.
-      expect(requests.last.queryParameters['after'], 'pagina 2');
-    });
-
-    test('lê a transação: dia em UTC, Pix, documentos e parcela', () async {
-      await repository.authenticate(_credentials);
-
-      final [first, _] = (await repository.getTransactions(
-        'acc-1',
-        from: DateTime(2026, 11),
-        to: DateTime(2026, 11, 14),
-      )).getOrElse((f) => fail(f.message));
-
-      expect(first.date, DateTime(2026, 11, 10));
-      expect(first.amount, 42.9);
-      expect(first.status, 'PENDING');
-      expect(first.categoryId, '11010000');
-      expect(first.paymentMethod, 'PIX');
-      expect(first.payerDocument, '12345678900');
-      expect(first.receiverDocument, '12345678000190');
-      expect(first.isSamePersonTransfer, isFalse);
-      expect(first.installmentNumber, 2);
-      expect(first.totalInstallments, 3);
-    });
-
-    test('faturas do cartão: total oficial, fechamento e encargos', () async {
-      await repository.authenticate(_credentials);
-
-      final bills = (await repository.getBills(
-        'acc-1',
-      )).getOrElse((f) => fail(f.message));
-
-      final request = pluggy.requests.singleWhere((r) => r.path == '/bills');
-      expect(request.queryParameters['accountId'], 'acc-1');
-      expect(bills.map((b) => b.id), ['bill-aberta', 'bill-nov']);
-      expect(bills.first.closeDate, isNull);
-      expect(bills.last.closeDate, DateTime(2026, 11, 3));
-      expect(bills.last.totalAmount, 1083.31);
-      expect(bills.last.minimumPayment, 162.49);
-      expect(bills.last.financeCharges, 3.12);
-    });
-
-    test('categorias: todas as páginas, uma vez por sessão', () async {
-      await repository.authenticate(_credentials);
-
-      final categories = (await repository.getCategories()).getOrElse(
-        (f) => fail(f.message),
-      );
-      await repository.getCategories();
-
-      expect(categories.map((c) => c.label), ['Alimentação', 'Restaurantes']);
-      expect(categories.last.rootDescription, 'Food and drinks');
-      expect(
-        pluggy.requests.where((r) => r.path == '/categories'),
-        hasLength(2),
-      );
-    });
-  });
-
-  test('a sincronização de cada conta fica guardada no aparelho', () async {
-    await repository.saveSyncSettings(
-      'acc-1',
-      OpenFinanceSyncSettings(
-        enabled: true,
-        lastSyncAt: DateTime.utc(2026, 11, 14, 13),
-        lastImported: 3,
-        cardId: 'card-1',
-        cardName: 'Ultraviolet Black',
-        periodFrom: DateTime(2026, 11, 5),
-        periodTo: DateTime(2026, 12, 5),
+  test('entrar manda o Client ID e o Client Secret para a API', () async {
+    final session = (await repository.authenticate(
+      const OpenFinanceCredentials(
+        clientId: 'client-1',
+        clientSecret: 'secret-1',
       ),
-    );
-    await repository.saveSyncSettings(
-      'acc-2',
-      const OpenFinanceSyncSettings(enabled: false),
+    )).getOrElse((f) => fail(f.message));
+
+    expect(session.clientId, 'client-1');
+    final request = api.requests.single;
+    expect(request.method, 'POST');
+    expect(request.path, '$_base/session');
+    expect(request.data, {'clientId': 'client-1', 'clientSecret': 'secret-1'});
+  });
+
+  test('a sessão expirada vem da API com o código', () async {
+    api.next = (
+      403,
+      {
+        'message': 'Sua sessão do Open Finance expirou.',
+        'code': OpenFinanceRepository.sessionExpiredCode,
+      },
     );
 
-    final all = (await buildRepository().getSyncSettings()).getOrElse(
+    final failure = (await repository.getLinkedBanks()).getLeft().toNullable()!;
+
+    expect(failure.code, OpenFinanceRepository.sessionExpiredCode);
+    expect(failure.message, 'Sua sessão do Open Finance expirou.');
+    expect(failure.statusCode, 403);
+  });
+
+  test('os erros da API chegam com a mensagem dela', () async {
+    api.next = (
+      404,
+      {
+        'message': 'Banco vinculado não encontrado. Confira o ID no Pluggy.',
+        'code': 'ITEM_NOT_FOUND',
+      },
+    );
+
+    final failure = (await repository.linkItem(
+      'nao-existe',
+    )).getLeft().toNullable()!;
+
+    expect(
+      failure.message,
+      'Banco vinculado não encontrado. Confira o ID no Pluggy.',
+    );
+    expect(failure.code, 'ITEM_NOT_FOUND');
+  });
+
+  test('sem internet, avisa sem sair da sessão', () async {
+    api.offline = true;
+
+    final failure = (await repository.getLinkedBanks()).getLeft().toNullable()!;
+
+    expect(failure.code, isNot(OpenFinanceRepository.sessionExpiredCode));
+    expect(failure.message, contains('Sem conexão'));
+  });
+
+  test('os bancos vêm com as contas já prontas para a tela', () async {
+    final [bank] = (await repository.getLinkedBanks()).getOrElse(
       (f) => fail(f.message),
     );
 
-    expect(all.keys, ['acc-1', 'acc-2']);
-    final first = all['acc-1']!;
-    expect(first.enabled, isTrue);
-    expect(first.lastSyncAt, DateTime.utc(2026, 11, 14, 13));
-    expect(first.lastImported, 3);
-    expect(first.cardId, 'card-1');
-    expect(first.cardName, 'Ultraviolet Black');
-    expect(first.periodFrom, DateTime(2026, 11, 5));
-    expect(first.periodTo, DateTime(2026, 12, 5));
-    expect(all['acc-2']!.enabled, isFalse);
+    expect(api.requests.single.path, '$_base/banks');
+    expect(bank.itemId, 'item-1');
+    expect(bank.name, 'Nubank');
+    expect(bank.connectorName, 'MeuPluggy');
+    expect(bank.primaryColor, '820ad1');
+    expect(bank.lastUpdatedAt, DateTime.utc(2026, 11, 12, 9, 30));
+    expect(bank.accountsBalance, 1520.75);
+    expect(bank.creditCardsBalance, 830.1);
+
+    final [checking, credit] = bank.accounts;
+    expect(checking.type, OpenFinanceAccountType.checking);
+    expect(checking.displayName, 'NuConta');
+    expect(checking.canSync, isTrue);
+    expect(checking.updatedAt, DateTime.utc(2026, 11, 10, 8));
+    expect(checking.bankData?.transferNumber, '0001/1234567-8');
+    expect(checking.raw['subtype'], 'CHECKING_ACCOUNT');
+
+    expect(credit.type, OpenFinanceAccountType.creditCard);
+    expect(credit.productName, 'Ultraviolet Black');
+    expect(credit.lastDigits, '4321');
+    expect(credit.owner, 'LUCAS TESTE');
+    final creditData = credit.creditData!;
+    expect(creditData.level, 'BLACK');
+    expect(creditData.usedCreditLimit, 830.1);
+    // Dias, sem fuso.
+    expect(creditData.balanceCloseDate, DateTime(2026, 11, 3));
+    expect(creditData.balanceDueDate, DateTime(2026, 11, 10));
+  });
+
+  test('vincular manda o ID como o usuário colou; remover usa o ID', () async {
+    await repository.linkItem('https://meu.pluggy.ai/items?itemId=item-1');
+    await repository.unlinkItem('item 1');
+
+    expect(api.requests.first.data, {
+      'itemId': 'https://meu.pluggy.ai/items?itemId=item-1',
+    });
+    expect(api.requests.last.method, 'DELETE');
+    expect(api.requests.last.uri.path, '/api$_base/banks/item%201');
+  });
+
+  test('a sincronização de cada conta fica na API', () async {
+    final settings = (await repository.setSyncEnabled(
+      'acc-credit',
+      false,
+    )).getOrElse((f) => fail(f.message));
+
+    final request = api.requests.single;
+    expect(request.method, 'PUT');
+    expect(request.path, '$_base/accounts/acc-credit/sync-settings');
+    expect(request.data, {'enabled': false});
+    expect(settings.enabled, isFalse);
+    expect(settings.lastSyncAt, DateTime.utc(2026, 11, 14, 13));
+    expect(settings.lastImported, 3);
+    expect(settings.cardName, 'Ultraviolet Black');
+    expect(settings.periodFrom, DateTime(2026, 10, 28));
+    expect(settings.periodTo, DateTime(2026, 11, 26));
+    expect(settings.linkedCards, ['Ultraviolet Black •••• 8841']);
+  });
+
+  test('sincronizar pede à API, de todas as contas ou de uma', () async {
+    final report = (await repository.sync()).getOrElse((f) => fail(f.message));
+    await repository.sync(accountId: 'acc-credit');
+
+    expect(api.requests.first.data, isEmpty);
+    expect(api.requests.last.data, {'accountId': 'acc-credit'});
+    expect(api.requests.last.receiveTimeout, const Duration(minutes: 3));
+    expect(report.imported, 3);
+    final credit = report.of('acc-credit')!;
+    expect(credit.synced, 46);
+    expect(credit.found, 52);
+    expect(credit.from, DateTime(2026, 10, 28));
+    expect(credit.to, DateTime(2026, 11, 26));
+    expect(report.of('acc-checking')!.failed, isTrue);
+    expect(
+      report.of('acc-checking')!.error,
+      'Não foi possível buscar as transações.',
+    );
+  });
+
+  test('a fatura vem montada: itens, totais, diagnóstico e CSV', () async {
+    final statement = (await repository.getStatement(
+      'acc-credit',
+    )).getOrElse((f) => fail(f.message));
+
+    expect(api.requests.single.path, '$_base/accounts/acc-credit/statement');
+    expect(statement.from, DateTime(2026, 10, 28));
+    expect(statement.to, DateTime(2026, 11, 26));
+    expect(statement.fetchedFrom, DateTime(2026, 10, 27));
+    expect(statement.fetchedCount, 52);
+    expect(statement.billTotal, isNull);
+    expect(statement.total, 5407.19);
+    expect(statement.expensesTotal, 5407.19);
+    expect(statement.payments, 7169.71);
+    expect(statement.items.map((i) => i.kind), [
+      OpenFinanceCardItemKind.purchase,
+      OpenFinanceCardItemKind.earlyPayment,
+    ]);
+    expect(statement.items.last.billValue, -150);
+    expect(statement.items.first.date, DateTime(2026, 11, 14));
+    expect(statement.diagnostics, {'fetched': 52});
+    expect(statement.billCsv, 'date,title,amount');
   });
 }

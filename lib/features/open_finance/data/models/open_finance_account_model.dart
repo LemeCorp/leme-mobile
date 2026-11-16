@@ -8,12 +8,11 @@ double? _double(Object? value) => (value as num?)?.toDouble();
 DateTime? _dateTime(Object? value) =>
     value is String ? DateTime.tryParse(value) : null;
 
-/// Fechamento e vencimento são dias: "2026-11-03" não pode virar dia 2 no
-/// fuso do Brasil.
+/// Fechamento e vencimento são dias ("2026-11-03"), sem fuso.
 DateTime? _day(Object? value) => value is String ? parseApiDate(value) : null;
 
-/// Conta do Pluggy, de `GET /accounts?itemId=`. Guarda também o JSON
-/// original, mostrado no detalhe da conta.
+/// Conta de um banco vinculado, como a API do Leme manda em
+/// `GET /users/{id}/open-finance/banks`. O `raw` é a conta como veio do Pluggy.
 class OpenFinanceAccountModel extends Equatable {
   final Map<String, dynamic> json;
 
@@ -21,20 +20,17 @@ class OpenFinanceAccountModel extends Equatable {
 
   factory OpenFinanceAccountModel.fromJson(Map<String, dynamic> json) {
     if (json['id'] is! String || json['itemId'] is! String) {
-      throw const FormatException('Conta do Pluggy sem id ou itemId');
+      throw const FormatException('Conta do Open Finance sem id ou itemId');
     }
     return OpenFinanceAccountModel(json);
   }
 
   Map<String, dynamic> toJson() => json;
 
-  OpenFinanceAccountType get _type => switch ((
-    json['type'] as String?,
-    json['subtype'] as String?,
-  )) {
-    (_, 'CHECKING_ACCOUNT') => OpenFinanceAccountType.checking,
-    (_, 'SAVINGS_ACCOUNT') => OpenFinanceAccountType.savings,
-    (_, 'CREDIT_CARD') || ('CREDIT', _) => OpenFinanceAccountType.creditCard,
+  OpenFinanceAccountType get _type => switch (json['type']) {
+    'CHECKING' => OpenFinanceAccountType.checking,
+    'SAVINGS' => OpenFinanceAccountType.savings,
+    'CREDIT_CARD' => OpenFinanceAccountType.creditCard,
     _ => OpenFinanceAccountType.other,
   };
 
@@ -63,6 +59,7 @@ class OpenFinanceAccountModel extends Equatable {
       balanceDueDate: _day(data['balanceDueDate']),
       creditLimit: _double(data['creditLimit']),
       availableCreditLimit: _double(data['availableCreditLimit']),
+      usedCreditLimit: _double(data['usedCreditLimit']),
       minimumPayment: _double(data['minimumPayment']),
       balanceForeignCurrency: _double(data['balanceForeignCurrency']),
       isLimitFlexible: data['isLimitFlexible'] as bool?,
@@ -77,16 +74,20 @@ class OpenFinanceAccountModel extends Equatable {
     type: _type,
     name: json['name'] as String? ?? '',
     marketingName: json['marketingName'] as String?,
+    displayName: json['displayName'] as String? ?? '',
+    productName: json['productName'] as String? ?? '',
     number: json['number'] as String? ?? '',
+    lastDigits: json['lastDigits'] as String? ?? '',
     balance: _double(json['balance']) ?? 0,
     currencyCode: json['currencyCode'] as String? ?? 'BRL',
     owner: json['owner'] as String?,
     taxNumber: json['taxNumber'] as String?,
     createdAt: _dateTime(json['createdAt']),
     updatedAt: _dateTime(json['updatedAt']),
+    canSync: json['canSync'] as bool? ?? false,
     bankData: _bankData,
     creditData: _creditData,
-    raw: Map.unmodifiable(json),
+    raw: Map.unmodifiable(json['raw'] as Map<String, dynamic>? ?? const {}),
   );
 
   @override

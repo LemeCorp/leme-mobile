@@ -1,165 +1,129 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../models/open_finance_account_model.dart';
-import '../models/open_finance_bill_model.dart';
-import '../models/open_finance_item_model.dart';
-import '../models/open_finance_transaction_model.dart';
+import '../../domain/entities/open_finance_credentials.dart';
+import '../models/open_finance_bank_model.dart';
+import '../models/open_finance_session_model.dart';
+import '../models/open_finance_statement_model.dart';
+import '../models/open_finance_sync_report_model.dart';
+import '../models/open_finance_sync_settings_model.dart';
 
-/// API do Pluggy (https://docs.pluggy.ai). Usa um [Dio] próprio: o cliente da
-/// API do Leme mandaria o token do usuário e a X-API-Key do Leme para fora.
+/// Open Finance pela API do Leme (`/users/{id}/open-finance`): a API fala
+/// com o Pluggy, aplica as regras e devolve o resultado pronto.
 class OpenFinanceRemoteDataSource {
-  static const baseUrl = 'https://api.pluggy.ai';
+  /// Login e bancos: a API consulta o Pluggy uma ou duas vezes por banco.
+  static const timeout = Duration(seconds: 60);
+
+  /// Fatura e sincronização: a API pode buscar 24 meses de transações no
+  /// Pluggy, página por página, e importar as despesas em lotes.
+  static const longTimeout = Duration(minutes: 3);
 
   final Dio _dio;
+  final FlutterSecureStorage _storage;
 
-  OpenFinanceRemoteDataSource(this._dio);
+  OpenFinanceRemoteDataSource(this._dio, this._storage);
 
-  static Dio createDio() => Dio(
-    BaseOptions(
-      baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      // Uma página de transações tem até 500 itens.
-      receiveTimeout: const Duration(seconds: 40),
-      headers: {'Accept': 'application/json'},
-    ),
-  );
+  Future<String> _path(String path) async {
+    final id = await _storage.read(key: 'user_id');
+    if (id == null) throw Exception('Usuário não autenticado');
+    return '/users/$id/open-finance$path';
+  }
 
-  /// Troca Client ID e Client Secret por um token (`apiKey`) de 2 horas.
-  Future<String> authenticate({
-    required String clientId,
-    required String clientSecret,
-  }) async {
+  static Options _waiting(Duration duration, {bool withBody = false}) =>
+      Options(
+        receiveTimeout: duration,
+        sendTimeout: withBody ? duration : null,
+      );
+
+  static String _segment(String value) => Uri.encodeComponent(value);
+
+  Future<OpenFinanceSessionModel> login(
+    OpenFinanceCredentials credentials,
+  ) async {
     final response = await _dio.post(
-      '/auth',
-      data: {'clientId': clientId, 'clientSecret': clientSecret},
+      await _path('/session'),
+      data: {
+        'clientId': credentials.clientId,
+        'clientSecret': credentials.clientSecret,
+      },
+      options: _waiting(timeout, withBody: true),
     );
-    return (response.data as Map<String, dynamic>)['apiKey'] as String;
+    return OpenFinanceSessionModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
 
-  Future<OpenFinanceItemModel> getItem(
-    String itemId, {
-    required String apiKey,
-  }) async {
+  Future<OpenFinanceSessionModel> getSession() async {
+    final response = await _dio.get(await _path('/session'));
+    return OpenFinanceSessionModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
+  }
+
+  Future<List<OpenFinanceBankModel>> getBanks() async {
     final response = await _dio.get(
-      '/items/${Uri.encodeComponent(itemId)}',
-      options: _withApiKey(apiKey),
+      await _path('/banks'),
+      options: _waiting(timeout),
     );
-    return OpenFinanceItemModel.fromJson(response.data as Map<String, dynamic>);
+    return [
+      for (final json in response.data as List<dynamic>)
+        OpenFinanceBankModel.fromJson(json as Map<String, dynamic>),
+    ];
   }
 
-  Future<List<OpenFinanceAccountModel>> getAccounts(
-    String itemId, {
-    required String apiKey,
-  }) async {
+  Future<OpenFinanceBankModel> linkBank(String itemId) async {
+    final response = await _dio.post(
+      await _path('/banks'),
+      data: {'itemId': itemId},
+      options: _waiting(timeout, withBody: true),
+    );
+    return OpenFinanceBankModel.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> unlinkBank(String itemId) async {
+    await _dio.delete(await _path('/banks/${_segment(itemId)}'));
+  }
+
+  Future<OpenFinanceSyncSettingsModel> getSyncSettings(String accountId) async {
     final response = await _dio.get(
-      '/accounts',
-      queryParameters: {'itemId': itemId},
-      options: _withApiKey(apiKey),
+      await _path('/accounts/${_segment(accountId)}/sync-settings'),
     );
-    final results =
-        (response.data as Map<String, dynamic>)['results'] as List<dynamic>;
-    return results
-        .map(
-          (json) =>
-              OpenFinanceAccountModel.fromJson(json as Map<String, dynamic>),
-        )
-        .toList();
+    return OpenFinanceSyncSettingsModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
 
-  /// Proteção contra um cursor que nunca acaba: 20 páginas de 500.
-  static const _maxPages = 20;
-
-  /// Transações da conta entre [from] e [to], de 500 em 500 pelo cursor do
-  /// `GET /v2/transactions` (o v1 sai do ar no fim de 2026).
-  Future<List<OpenFinanceTransactionModel>> getTransactions(
-    String accountId, {
-    required DateTime from,
-    required DateTime to,
-    required String apiKey,
-  }) async {
-    final transactions = <OpenFinanceTransactionModel>[];
-    String? after;
-    var pages = 0;
-    do {
-      final response = await _dio.get(
-        '/v2/transactions',
-        queryParameters: {
-          'accountId': accountId,
-          'dateFrom': _day(from),
-          'dateTo': _day(to),
-          'after': ?after,
-        },
-        options: _withApiKey(apiKey),
-      );
-      final data = response.data as Map<String, dynamic>;
-      transactions.addAll([
-        for (final json in data['results'] as List<dynamic>? ?? const [])
-          OpenFinanceTransactionModel.fromJson(json as Map<String, dynamic>),
-      ]);
-      after = nextCursor(data['next'] as String?);
-    } while (after != null && ++pages < _maxPages);
-    return transactions;
+  Future<OpenFinanceSyncSettingsModel> setSyncEnabled(
+    String accountId,
+    bool enabled,
+  ) async {
+    final response = await _dio.put(
+      await _path('/accounts/${_segment(accountId)}/sync-settings'),
+      data: {'enabled': enabled},
+    );
+    return OpenFinanceSyncSettingsModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
 
-  /// O `next` vem pronto para colar no caminho ("?accountId=…&after=…"); a
-  /// API quer só o valor de `after`.
-  static String? nextCursor(String? next) {
-    if (next == null || next.isEmpty) return null;
-    final after = Uri.parse(next).queryParameters['after'];
-    return after == null || after.isEmpty ? null : after;
+  Future<OpenFinanceStatementModel> getStatement(String accountId) async {
+    final response = await _dio.get(
+      await _path('/accounts/${_segment(accountId)}/statement'),
+      options: _waiting(longTimeout),
+    );
+    return OpenFinanceStatementModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
 
-  /// Faturas do cartão da conta, página por página (`GET /bills`).
-  Future<List<OpenFinanceBillModel>> getBills(
-    String accountId, {
-    required String apiKey,
-  }) async {
-    final bills = <OpenFinanceBillModel>[];
-    var page = 1;
-    var totalPages = 1;
-    do {
-      final response = await _dio.get(
-        '/bills',
-        queryParameters: {'accountId': accountId, 'page': page},
-        options: _withApiKey(apiKey),
-      );
-      final data = response.data as Map<String, dynamic>;
-      bills.addAll([
-        for (final json in data['results'] as List<dynamic>? ?? const [])
-          OpenFinanceBillModel.fromJson(json as Map<String, dynamic>),
-      ]);
-      totalPages = (data['totalPages'] as num?)?.toInt() ?? 1;
-    } while (++page <= totalPages && page <= _maxPages);
-    return bills;
+  Future<OpenFinanceSyncReportModel> sync({String? accountId}) async {
+    final response = await _dio.post(
+      await _path('/sync'),
+      data: {'accountId': ?accountId},
+      options: _waiting(longTimeout, withBody: true),
+    );
+    return OpenFinanceSyncReportModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
-
-  /// Todas as categorias do Pluggy, página por página.
-  Future<List<OpenFinanceCategoryModel>> getCategories({
-    required String apiKey,
-  }) async {
-    final categories = <OpenFinanceCategoryModel>[];
-    var page = 1;
-    var totalPages = 1;
-    do {
-      final response = await _dio.get(
-        '/categories',
-        queryParameters: {'page': page},
-        options: _withApiKey(apiKey),
-      );
-      final data = response.data as Map<String, dynamic>;
-      categories.addAll([
-        for (final json in data['results'] as List<dynamic>? ?? const [])
-          OpenFinanceCategoryModel.fromJson(json as Map<String, dynamic>),
-      ]);
-      totalPages = (data['totalPages'] as num?)?.toInt() ?? 1;
-    } while (++page <= totalPages && page <= _maxPages);
-    return categories;
-  }
-
-  static String _day(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
-
-  Options _withApiKey(String apiKey) => Options(headers: {'X-API-KEY': apiKey});
 }

@@ -8,7 +8,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../domain/entities/open_finance_account.dart';
 import '../../domain/entities/open_finance_bank.dart';
-import '../../domain/services/open_finance_expense_rules.dart';
 import '../widgets/open_finance_bill_items.dart';
 import '../widgets/open_finance_credit_card.dart';
 import '../widgets/open_finance_sync_settings.dart';
@@ -58,7 +57,7 @@ class OpenFinanceAccountDetailPage extends StatelessWidget {
                   account: account,
                   accent: bank.accent,
                 ),
-              if (OpenFinanceExpenseRules.canSync(account))
+              if (account.canSync)
                 OpenFinanceSyncSettingsSection(account: account),
               if (bankData != null) ..._bankDataSection(bankData),
               ..._section('Dados da conta', _accountRows()),

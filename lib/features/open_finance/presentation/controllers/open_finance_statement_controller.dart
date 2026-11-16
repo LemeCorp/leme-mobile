@@ -7,7 +7,7 @@ import '../../domain/usecases/get_open_finance_statement_usecase.dart';
 
 enum OpenFinanceStatementStatus { loading, success, error }
 
-/// Itens da fatura do cartão, direto do Pluggy.
+/// Itens da fatura do cartão, montados pela API a partir do Pluggy.
 class OpenFinanceStatementController extends ChangeNotifier with SafeNotifier {
   final GetOpenFinanceStatementUseCase _getStatement;
 

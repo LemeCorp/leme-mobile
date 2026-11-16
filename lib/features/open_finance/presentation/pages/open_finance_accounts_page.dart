@@ -5,19 +5,19 @@ import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/entities/open_finance_bank.dart';
-import '../../domain/entities/open_finance_credentials.dart';
+import '../../domain/entities/open_finance_session.dart';
 import '../controllers/open_finance_accounts_controller.dart';
 import '../widgets/add_open_finance_account_sheet.dart';
 import '../widgets/open_finance_bank_card.dart';
 import '../widgets/open_finance_overview_card.dart';
 
 /// Bancos vinculados no Pluggy, cada um com as suas contas. Os bancos
-/// adicionados ficam guardados no aparelho e voltam sozinhos na próxima vez.
+/// adicionados ficam guardados na API e voltam sozinhos na próxima vez.
 class OpenFinanceAccountsPage extends StatefulWidget {
-  /// Login usado para entrar; vem preenchido ao editar o login.
-  final OpenFinanceCredentials credentials;
+  /// Login usado para entrar; o Client ID vem preenchido ao editar o login.
+  final OpenFinanceSession session;
 
-  const OpenFinanceAccountsPage({super.key, required this.credentials});
+  const OpenFinanceAccountsPage({super.key, required this.session});
 
   @override
   State<OpenFinanceAccountsPage> createState() =>
@@ -26,7 +26,7 @@ class OpenFinanceAccountsPage extends StatefulWidget {
 
 class _OpenFinanceAccountsPageState extends State<OpenFinanceAccountsPage> {
   final _controller = injector<OpenFinanceAccountsController>();
-  late OpenFinanceCredentials _credentials = widget.credentials;
+  late OpenFinanceSession _session = widget.session;
   bool _leaving = false;
 
   @override
@@ -79,11 +79,11 @@ class _OpenFinanceAccountsPageState extends State<OpenFinanceAccountsPage> {
     final result = await Navigator.pushNamed<Object?>(
       context,
       AppRoutes.openFinance,
-      arguments: _credentials,
+      arguments: _session,
     );
-    if (result is! OpenFinanceCredentials || !mounted) return;
+    if (result is! OpenFinanceSession || !mounted) return;
 
-    _credentials = result;
+    _session = result;
     showLemeSnackBar(context, 'Login atualizado');
     await _controller.load();
   }
