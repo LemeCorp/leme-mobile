@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../../../budget/presentation/controllers/safe_notifier.dart';
 import '../../domain/entities/open_finance_credentials.dart';
+import '../../domain/entities/open_finance_session.dart';
 import '../../domain/usecases/open_finance_usecases.dart';
 
 enum OpenFinanceLoginStatus { initial, restoring, loading, success, error }
 
 /// Entra no Pluggy com Client ID e Client Secret, ou retoma o login
-/// guardado no aparelho. O login e o token ficam em cache.
+/// guardado na API.
 class OpenFinanceLoginController extends ChangeNotifier with SafeNotifier {
   final AuthenticateOpenFinanceUseCase _authenticate;
   final RestoreOpenFinanceSessionUseCase _restoreSession;
 
   OpenFinanceLoginStatus _status = OpenFinanceLoginStatus.initial;
   String? _errorMessage;
-  OpenFinanceCredentials? _credentials;
+  OpenFinanceSession? _session;
 
   OpenFinanceLoginController(this._authenticate, this._restoreSession);
 
@@ -22,7 +23,7 @@ class OpenFinanceLoginController extends ChangeNotifier with SafeNotifier {
   String? get errorMessage => _errorMessage;
 
   /// Login em uso depois de entrar ou de retomar a sessão.
-  OpenFinanceCredentials? get credentials => _credentials;
+  OpenFinanceSession? get session => _session;
 
   /// Sem login guardado, volta a [OpenFinanceLoginStatus.initial] para a
   /// tela pedir as credenciais.
@@ -31,8 +32,8 @@ class OpenFinanceLoginController extends ChangeNotifier with SafeNotifier {
     notifyListeners();
 
     final result = await _restoreSession.execute();
-    result.fold((_) => _status = OpenFinanceLoginStatus.initial, (credentials) {
-      _credentials = credentials;
+    result.fold((_) => _status = OpenFinanceLoginStatus.initial, (session) {
+      _session = session;
       _status = OpenFinanceLoginStatus.success;
     });
     notifyListeners();
@@ -49,8 +50,8 @@ class OpenFinanceLoginController extends ChangeNotifier with SafeNotifier {
         _errorMessage = failure.message;
         _status = OpenFinanceLoginStatus.error;
       },
-      (_) {
-        _credentials = credentials;
+      (session) {
+        _session = session;
         _status = OpenFinanceLoginStatus.success;
       },
     );

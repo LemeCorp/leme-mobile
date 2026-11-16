@@ -2,8 +2,8 @@ import 'package:finance_app_mobile/core/formatters/display_formatters.dart';
 import 'package:finance_app_mobile/core/theme/app_theme.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_account.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_bank.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_statement.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_sync.dart';
-import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_transaction.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_account_detail_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/widgets/open_finance_credit_card.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +25,7 @@ final _credit = fakeAccount(
     level: 'BLACK',
     creditLimit: 5000,
     availableCreditLimit: 4169.9,
+    usedCreditLimit: 830.1,
     minimumPayment: 124.52,
     balanceCloseDate: DateTime(2026, 11, 3),
     balanceDueDate: DateTime(2026, 11, 10),
@@ -56,8 +57,6 @@ OpenFinanceBank _bankWith(OpenFinanceAccount account) => fakeBank(
 
 void main() {
   late FakeOpenFinanceRepository repository;
-  late FakeCardRepository cards;
-  late FakeExpensesRepository expenses;
 
   setUp(() {
     repository = FakeOpenFinanceRepository(
@@ -72,9 +71,7 @@ void main() {
       linked: ['item-1'],
       latency: Duration.zero,
     );
-    cards = FakeCardRepository();
-    expenses = FakeExpensesRepository();
-    registerOpenFinance(repository, cards: cards, expenses: expenses);
+    registerOpenFinance(repository);
   });
 
   tearDown(() => GetIt.instance.reset());
@@ -213,14 +210,6 @@ void main() {
   });
 
   group('configurações: sincronizar gastos do mês', () {
-    final purchase = OpenFinanceTransaction(
-      id: 'tx-1',
-      accountId: 'acc-credit',
-      description: 'IFOOD',
-      amount: 42.9,
-      date: DateTime(2026, 10, 20),
-    );
-
     Finder switchOf() => find.descendant(
       of: find.ancestor(
         of: find.text('Sincronizar gastos do mês'),
@@ -237,9 +226,21 @@ void main() {
       expect(find.text('Sincronizar agora'), findsNothing);
     });
 
-    testWidgets('ligar já sincroniza, vincula o cartão e conta quantos '
+    testWidgets('ligar já sincroniza, mostra o cartão ligado e quantos '
         'entraram', (tester) async {
-      repository.transactions['acc-credit'] = [purchase];
+      repository.syncResults['acc-credit'] = OpenFinanceAccountSync(
+        accountId: 'acc-credit',
+        imported: 1,
+        synced: 1,
+        found: 1,
+        from: DateTime(2026, 10, 6),
+        to: DateTime(2026, 11, 5),
+      );
+      repository.syncedSettings['acc-credit'] = const OpenFinanceSyncSettings(
+        cardId: 'card-1',
+        cardName: 'Mastercard Black',
+        linkedCards: ['Mastercard Black •••• 4321'],
+      );
       await pumpDetail(tester, _credit);
 
       await tester.tap(find.text('Sincronizar gastos do mês'));
@@ -250,45 +251,44 @@ void main() {
         find.text('1 gasto sincronizado · 1 novo ou atualizado'),
         findsOneWidget,
       );
-      expect(expenses.imported.single.externalId, 'tx-1');
-      expect(cards.created.single.finalNumero, '4321');
+      expect(repository.syncRequests, ['acc-credit']);
       expect(find.text('Cartão no Leme'), findsOneWidget);
       expect(find.text('Mastercard Black •••• 4321'), findsOneWidget);
       expect(find.textContaining(RegExp(r'· 1 novo$')), findsOneWidget);
       expect(find.text('Período'), findsOneWidget);
+      expect(find.text('06/10 a 05/11'), findsOneWidget);
       expect(repository.syncSettings['acc-credit']!.enabled, isTrue);
     });
 
-    testWidgets('sincronizar de novo não duplica', (tester) async {
-      repository.transactions['acc-credit'] = [purchase];
+    testWidgets('gasto que já estava lá: sincronizado, nenhum novo', (
+      tester,
+    ) async {
       repository.syncSettings['acc-credit'] = const OpenFinanceSyncSettings(
         enabled: true,
+      );
+      repository.syncResults['acc-credit'] = const OpenFinanceAccountSync(
+        accountId: 'acc-credit',
+        synced: 1,
+        found: 1,
       );
       await pumpDetail(tester, _credit);
 
       await tester.tap(find.text('Sincronizar agora'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sincronizar agora'));
-      await tester.pumpAndSettle();
 
-      // O gasto continua sincronizado, só não é novo.
       expect(find.text('1 gasto sincronizado · nenhum novo'), findsOneWidget);
-      expect(expenses.imported, hasLength(1));
     });
 
     testWidgets('sem gasto no período, diz o período buscado e quanto o '
         'Pluggy devolveu', (tester) async {
-      repository.transactions['acc-credit'] = [
-        OpenFinanceTransaction(
-          id: 'pagamento',
-          accountId: 'acc-credit',
-          description: 'Pagamento recebido',
-          amount: -500,
-          date: DateTime(2026, 10, 20),
-        ),
-      ];
       repository.syncSettings['acc-credit'] = const OpenFinanceSyncSettings(
         enabled: true,
+      );
+      repository.syncResults['acc-credit'] = OpenFinanceAccountSync(
+        accountId: 'acc-credit',
+        found: 1,
+        from: DateTime(2026, 10, 4),
+        to: DateTime(2026, 11, 3),
       );
       await pumpDetail(tester, _credit);
 
@@ -296,15 +296,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining(
-          RegExp(
-            r'^Nenhum gasto novo de \d{2}/\d{2} a '
-            r'\d{2}/\d{2} · 1 transação no Pluggy$',
-          ),
+        find.text(
+          'Nenhum gasto novo de 04/10 a 03/11 · 1 transação no Pluggy',
         ),
         findsOneWidget,
       );
-      expect(expenses.imported, isEmpty);
     });
 
     testWidgets('desligar avisa que os gastos que entraram continuam', (
@@ -326,10 +322,14 @@ void main() {
         findsOneWidget,
       );
       expect(repository.syncSettings['acc-credit']!.enabled, isFalse);
+      expect(repository.syncRequests, isEmpty);
     });
 
     testWidgets('limite de cartões do plano aparece como erro', (tester) async {
-      cards.createFailure = 'Você chegou ao limite de 1 cartões do plano Free.';
+      repository.syncResults['acc-credit'] = const OpenFinanceAccountSync(
+        accountId: 'acc-credit',
+        error: 'Você chegou ao limite de 1 cartões do plano Free.',
+      );
       await pumpDetail(tester, _credit);
 
       await tester.tap(find.text('Sincronizar gastos do mês'));
@@ -339,7 +339,6 @@ void main() {
         find.text('Você chegou ao limite de 1 cartões do plano Free.'),
         findsWidgets,
       );
-      expect(expenses.imported, isEmpty);
     });
 
     testWidgets('a conta corrente também tem a configuração', (tester) async {
@@ -360,29 +359,19 @@ void main() {
   });
 
   group('itens da fatura', () {
-    OpenFinanceTransaction tx(
-      String id,
-      double amount, {
-      String description = 'Compra',
-      String? card,
-      String? operation,
-    }) => OpenFinanceTransaction(
-      id: id,
-      accountId: 'acc-credit',
-      description: description,
-      amount: amount,
-      date: DateTime(2026, 10, 20),
-      cardNumber: card,
-      operationType: operation,
-    );
-
     testWidgets('destrincha a fatura: cada item e de qual cartão veio', (
       tester,
     ) async {
-      repository.transactions['acc-credit'] = [
-        tx('mercado', 800, description: 'SUPERMERCADO'),
-        tx('uber', 30.1, description: 'UBER *TRIP', card: '5555'),
-      ];
+      repository.statements['acc-credit'] = fakeStatement([
+        fakeItem('mercado', 800, description: 'SUPERMERCADO'),
+        fakeItem(
+          'uber',
+          30.1,
+          description: 'UBER *TRIP',
+          cardDigits: '5555',
+          isVirtualCard: true,
+        ),
+      ]);
 
       await pumpDetail(tester, _credit);
 
@@ -398,11 +387,21 @@ void main() {
 
     testWidgets('créditos e tarifas aparecem, e a diferença para a fatura é '
         'avisada', (tester) async {
-      repository.transactions['acc-credit'] = [
-        tx('mercado', 900),
-        tx('pagamento', -500, description: 'Pagamento recebido'),
-        tx('anuidade', 20, description: 'Anuidade', operation: 'TARIFA'),
-      ];
+      repository.statements['acc-credit'] = fakeStatement([
+        fakeItem('mercado', 900),
+        fakeItem(
+          'pagamento',
+          500,
+          description: 'Pagamento recebido',
+          kind: OpenFinanceCardItemKind.payment,
+        ),
+        fakeItem(
+          'anuidade',
+          20,
+          description: 'Anuidade',
+          kind: OpenFinanceCardItemKind.fee,
+        ),
+      ]);
 
       await pumpDetail(tester, _credit);
 
@@ -416,6 +415,51 @@ void main() {
       expect(find.textContaining('vão para os gastos do mês'), findsOneWidget);
       // 900 + 20 de tarifa ≠ 830,10 da fatura atual.
       expect(find.textContaining('diferença de'), findsOneWidget);
+    });
+
+    testWidgets('copia o diagnóstico e a fatura em CSV que a API mandou', (
+      tester,
+    ) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      repository.statements['acc-credit'] = fakeStatement(
+        [fakeItem('mercado', 830.1)],
+        fetchedCount: 12,
+        leftOutInstallments: 1,
+        diagnostics: const {'fetched': 12},
+        billCsv: 'date,title,amount\n2026-10-28,Compra,"830,10"',
+      );
+      await pumpDetail(tester, _credit);
+
+      expect(
+        find.textContaining('12 transações buscadas desde'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1 parcela fora dele'), findsOneWidget);
+
+      await tester.tap(find.text('Copiar transações para diagnóstico'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copiar fatura em CSV'));
+      await tester.pumpAndSettle();
+
+      expect(copied, [
+        '{\n  "fetched": 12\n}',
+        'date,title,amount\n2026-10-28,Compra,"830,10"',
+      ]);
     });
 
     testWidgets('a conta corrente não tem itens da fatura', (tester) async {

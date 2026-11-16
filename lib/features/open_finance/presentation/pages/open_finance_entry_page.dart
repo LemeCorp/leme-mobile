@@ -41,7 +41,7 @@ class _OpenFinanceEntryPageState extends State<OpenFinanceEntryPage> {
           body: const Center(child: LemeLoader()),
         ),
         OpenFinanceLoginStatus.success => OpenFinanceAccountsPage(
-          credentials: _controller.credentials!,
+          session: _controller.session!,
         ),
         _ => const OpenFinanceLoginPage(),
       },

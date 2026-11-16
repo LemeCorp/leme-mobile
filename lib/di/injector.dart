@@ -114,7 +114,6 @@ import 'package:finance_app_mobile/features/notifications/domain/repositories/no
 import 'package:finance_app_mobile/features/notifications/domain/usecases/notification_usecases.dart';
 import 'package:finance_app_mobile/features/notifications/presentation/controllers/notification_controller.dart';
 import 'package:finance_app_mobile/features/home/domain/controllers/notification_badge_controller.dart';
-import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_local_datasource.dart';
 import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_remote_datasource.dart';
 import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_repository_impl.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/repositories/open_finance_repository.dart';
@@ -806,25 +805,18 @@ Future<void> initializeDependencies() async {
     );
   }
 
-  // Open Finance (Pluggy): cliente HTTP próprio, sem o token nem a X-API-Key
-  // da API do Leme.
+  // Open Finance: tudo pela API do Leme, que fala com o Pluggy.
   if (!injector.isRegistered<OpenFinanceRemoteDataSource>()) {
     injector.registerLazySingleton<OpenFinanceRemoteDataSource>(
-      () =>
-          OpenFinanceRemoteDataSource(OpenFinanceRemoteDataSource.createDio()),
-    );
-  }
-  if (!injector.isRegistered<OpenFinanceLocalDataSource>()) {
-    injector.registerLazySingleton<OpenFinanceLocalDataSource>(
-      () => OpenFinanceLocalDataSource(injector<FlutterSecureStorage>()),
+      () => OpenFinanceRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
     );
   }
   if (!injector.isRegistered<OpenFinanceRepository>()) {
     injector.registerLazySingleton<OpenFinanceRepository>(
-      () => OpenFinanceRepositoryImpl(
-        injector<OpenFinanceRemoteDataSource>(),
-        injector<OpenFinanceLocalDataSource>(),
-      ),
+      () => OpenFinanceRepositoryImpl(injector<OpenFinanceRemoteDataSource>()),
     );
   }
   if (!injector.isRegistered<AuthenticateOpenFinanceUseCase>()) {
@@ -858,36 +850,19 @@ Future<void> initializeDependencies() async {
           GetOpenFinanceSyncSettingsUseCase(injector<OpenFinanceRepository>()),
     );
   }
-  if (!injector.isRegistered<SaveOpenFinanceSyncSettingsUseCase>()) {
-    injector.registerLazySingleton<SaveOpenFinanceSyncSettingsUseCase>(
-      () =>
-          SaveOpenFinanceSyncSettingsUseCase(injector<OpenFinanceRepository>()),
+  if (!injector.isRegistered<SetOpenFinanceSyncEnabledUseCase>()) {
+    injector.registerLazySingleton<SetOpenFinanceSyncEnabledUseCase>(
+      () => SetOpenFinanceSyncEnabledUseCase(injector<OpenFinanceRepository>()),
     );
   }
-  // O período buscado no Pluggy vai de um fechamento ao seguinte: o dia do
-  // "Fechamento" das configurações financeiras (paymentDay).
-  Future<int?> openFinanceClosingDay() async =>
-      (await injector<GetCurrentSalaryCycleUseCase>().execute()).fold(
-        (_) => null,
-        (cycle) => cycle.paymentDay,
-      );
-  // Gastos do Open Finance viram despesas, no cartão do Leme de mesmo final.
   if (!injector.isRegistered<SyncOpenFinanceExpensesUseCase>()) {
     injector.registerLazySingleton<SyncOpenFinanceExpensesUseCase>(
-      () => SyncOpenFinanceExpensesUseCase(
-        injector<OpenFinanceRepository>(),
-        injector<CardRepository>(),
-        injector<ExpensesRepository>(),
-        closingDay: openFinanceClosingDay,
-      ),
+      () => SyncOpenFinanceExpensesUseCase(injector<OpenFinanceRepository>()),
     );
   }
   if (!injector.isRegistered<GetOpenFinanceStatementUseCase>()) {
     injector.registerLazySingleton<GetOpenFinanceStatementUseCase>(
-      () => GetOpenFinanceStatementUseCase(
-        injector<OpenFinanceRepository>(),
-        closingDay: openFinanceClosingDay,
-      ),
+      () => GetOpenFinanceStatementUseCase(injector<OpenFinanceRepository>()),
     );
   }
   // Singleton: guarda quando rodou para não sincronizar a cada volta à Home.
@@ -908,7 +883,7 @@ Future<void> initializeDependencies() async {
     injector.registerFactory<OpenFinanceSyncController>(
       () => OpenFinanceSyncController(
         injector<GetOpenFinanceSyncSettingsUseCase>(),
-        injector<SaveOpenFinanceSyncSettingsUseCase>(),
+        injector<SetOpenFinanceSyncEnabledUseCase>(),
         injector<SyncOpenFinanceExpensesUseCase>(),
       ),
     );

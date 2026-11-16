@@ -43,12 +43,9 @@ void main() {
     );
   });
 
-  test('o cliente do Pluggy não leva a chave nem o token do Leme', () {
-    final dio = OpenFinanceRemoteDataSource.createDio();
-
-    expect(dio.options.baseUrl, 'https://api.pluggy.ai');
-    expect(dio.options.headers.keys, isNot(contains('X-API-Key')));
-    expect(dio.options.headers.keys, isNot(contains('Authorization')));
-    expect(dio.interceptors.whereType<InterceptorsWrapper>(), isEmpty);
+  test('o Open Finance vai pela API do Leme, no mesmo cliente HTTP', () {
+    expect(injector.isRegistered<OpenFinanceRemoteDataSource>(), isTrue);
+    expect(injector<Dio>().options.baseUrl, 'http://localhost:3000/api');
+    expect(injector<Dio>().options.headers['X-API-Key'], 'chave-leme');
   });
 }

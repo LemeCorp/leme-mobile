@@ -9,8 +9,6 @@ import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../domain/entities/open_finance_account.dart';
 import '../../domain/entities/open_finance_statement.dart';
-import '../../domain/services/open_finance_expense_rules.dart';
-import '../../domain/services/open_finance_statement_diagnostics.dart';
 import '../controllers/open_finance_statement_controller.dart';
 
 /// "Itens da fatura do mês": cada compra, crédito e tarifa da fatura que
@@ -146,17 +144,15 @@ class _OpenFinanceBillItemsSectionState
 }
 
 /// O que foi buscado no Pluggy e o que ficou de fora, com um botão para
-/// copiar as transações cruas: é o que permite descobrir por que uma
-/// parcela da fatura não apareceu.
+/// copiar as transações cruas (o diagnóstico vem pronto da API): é o que
+/// permite descobrir por que uma parcela da fatura não apareceu.
 class _Diagnostics extends StatelessWidget {
   final OpenFinanceStatement statement;
 
   const _Diagnostics({required this.statement});
 
   Future<void> _copyCsv(BuildContext context) async {
-    await Clipboard.setData(
-      ClipboardData(text: OpenFinanceStatementDiagnostics.billCsv(statement)),
-    );
+    await Clipboard.setData(ClipboardData(text: statement.billCsv));
     if (!context.mounted) return;
     showLemeSnackBar(context, 'Fatura copiada em CSV');
   }
@@ -164,7 +160,7 @@ class _Diagnostics extends StatelessWidget {
   Future<void> _copy(BuildContext context) async {
     final json = const JsonEncoder.withIndent(
       '  ',
-    ).convert(OpenFinanceStatementDiagnostics.build(statement));
+    ).convert(statement.diagnostics);
     await Clipboard.setData(ClipboardData(text: json));
     if (!context.mounted) return;
     showLemeSnackBar(context, 'Transações copiadas');
@@ -172,9 +168,9 @@ class _Diagnostics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final leftOut = statement.leftOutInstallments.length;
+    final leftOut = statement.leftOutInstallments;
     final summary = [
-      '${statement.fetched.length} transações buscadas desde '
+      '${statement.fetchedCount} transações buscadas desde '
           '${formatDate(statement.fetchedFrom)}',
       '${statement.items.length} no período',
       switch (leftOut) {
@@ -218,7 +214,7 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = [
-      formatDayMonth(item.transaction.date),
+      formatDayMonth(item.date),
       if (item.cardDigits.isNotEmpty)
         item.isVirtualCard
             ? 'virtual •••• ${item.cardDigits}'

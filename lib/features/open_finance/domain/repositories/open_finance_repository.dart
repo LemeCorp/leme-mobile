@@ -2,37 +2,34 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/api_failure.dart';
 import '../entities/open_finance_bank.dart';
-import '../entities/open_finance_bill.dart';
 import '../entities/open_finance_credentials.dart';
+import '../entities/open_finance_session.dart';
+import '../entities/open_finance_statement.dart';
 import '../entities/open_finance_sync.dart';
-import '../entities/open_finance_transaction.dart';
 
-/// Sessão no Pluggy e os bancos vinculados com as contas de cada um.
+/// Open Finance pela API do Leme, que fala com o Pluggy: o login, os bancos
+/// vinculados com as contas, a sincronização de gastos e a fatura do cartão.
 ///
-/// O login fica guardado no aparelho: o token vence em 2 horas e é renovado
-/// sozinho com as credenciais guardadas. Quando o Pluggy recusa as
-/// credenciais, a sessão acaba e as operações falham com
-/// [sessionExpiredCode].
-///
-/// O Pluggy não lista os bancos vinculados de contas Meu Pluggy, então os
-/// IDs informados também ficam guardados, por Client ID.
+/// O login fica guardado na API, que renova o token do Pluggy sozinha.
+/// Quando o Pluggy recusa as credenciais, a sessão acaba e as operações
+/// falham com [sessionExpiredCode].
 abstract class OpenFinanceRepository {
-  /// Sem sessão guardada, ou com credenciais que o Pluggy recusou.
+  /// Sem login guardado, ou com credenciais que o Pluggy recusou.
   static const sessionExpiredCode = 'OPEN_FINANCE_SESSION_EXPIRED';
 
   /// Banco vinculado que ainda não tem nenhuma conta no Pluggy.
   static const noAccountsCode = 'OPEN_FINANCE_NO_ACCOUNTS';
 
-  /// Confere as credenciais no Pluggy e guarda o login e o token.
-  Future<Either<ApiFailure, Unit>> authenticate(
+  /// Confere as credenciais no Pluggy e guarda o login.
+  Future<Either<ApiFailure, OpenFinanceSession>> authenticate(
     OpenFinanceCredentials credentials,
   );
 
-  /// Retoma o login guardado no aparelho, sem ir ao Pluggy.
-  Future<Either<ApiFailure, OpenFinanceCredentials>> restoreSession();
+  /// Retoma o login guardado, sem ir ao Pluggy.
+  Future<Either<ApiFailure, OpenFinanceSession>> restoreSession();
 
-  /// Todos os bancos vinculados guardados, com as contas. Um banco que não
-  /// existe mais no Pluggy sai da lista.
+  /// Todos os bancos vinculados, com as contas. Um banco que não existe mais
+  /// no Pluggy sai da lista.
   Future<Either<ApiFailure, List<OpenFinanceBank>>> getLinkedBanks();
 
   /// Busca o banco vinculado com as contas e o guarda entre os vinculados.
@@ -40,26 +37,23 @@ abstract class OpenFinanceRepository {
 
   Future<Either<ApiFailure, Unit>> unlinkItem(String itemId);
 
-  /// Transações da conta entre [from] e [to] (dias inteiros).
-  Future<Either<ApiFailure, List<OpenFinanceTransaction>>> getTransactions(
-    String accountId, {
-    required DateTime from,
-    required DateTime to,
-  });
-
-  /// Faturas de uma conta de cartão de crédito, com o total oficial e o
-  /// dia do fechamento de cada uma.
-  Future<Either<ApiFailure, List<OpenFinanceBill>>> getBills(String accountId);
-
-  /// Categorias do Pluggy, com os nomes em português.
-  Future<Either<ApiFailure, List<OpenFinanceCategory>>> getCategories();
-
-  /// Sincronização de gastos de cada conta, guardada no aparelho.
-  Future<Either<ApiFailure, Map<String, OpenFinanceSyncSettings>>>
-  getSyncSettings();
-
-  Future<Either<ApiFailure, Unit>> saveSyncSettings(
+  /// Sincronização de gastos da conta.
+  Future<Either<ApiFailure, OpenFinanceSyncSettings>> getSyncSettings(
     String accountId,
-    OpenFinanceSyncSettings settings,
   );
+
+  /// Liga ou desliga a sincronização de gastos da conta.
+  Future<Either<ApiFailure, OpenFinanceSyncSettings>> setSyncEnabled(
+    String accountId,
+    bool enabled,
+  );
+
+  /// A fatura do mês do cartão destrinchada.
+  Future<Either<ApiFailure, OpenFinanceStatement>> getStatement(
+    String accountId,
+  );
+
+  /// Leva os gastos do mês das contas ligadas (ou só de [accountId]) para a
+  /// lista de despesas.
+  Future<Either<ApiFailure, OpenFinanceSyncReport>> sync({String? accountId});
 }
