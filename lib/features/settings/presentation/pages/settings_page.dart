@@ -3,10 +3,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
+import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../plans/presentation/widgets/plan_lock_pill.dart';
+import '../../../push_notifications/presentation/controllers/push_notifications_controller.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -65,6 +67,8 @@ class _SettingsPageState extends State<SettingsPage> {
       destructive: true,
     );
     if (!confirmed) return;
+    // Antes de apagar o login: a API para de mandar push para este aparelho.
+    await injector<PushNotificationsController>().stop();
     await _storage.deleteAll();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);

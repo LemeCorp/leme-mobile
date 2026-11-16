@@ -54,10 +54,28 @@ meses de transações no Pluggy. Login e bancos, 60 segundos.
   `code: OPEN_FINANCE_SESSION_EXPIRED` (HTTP 403) e a tela volta para o
   login.
 
+## Push de gastos novos
+
+Quando o Pluggy avisa a API que chegaram transações novas, ela sincroniza a
+conta e manda um push ("Novo gasto no Open Finance · IFOOD · R$ 42,90").
+
+- `lib/features/push_notifications/`: depois do login (ao abrir a Home), o
+  app pede a permissão, registra no Firebase Cloud Messaging e manda o
+  Firebase Installation ID para `POST /users/{userId}/devices`. Ao sair do
+  app, o aparelho sai da API.
+- Com o app aberto, o push recarrega os gastos da Home e o contador de
+  notificações; com ele fechado, o sistema mostra o push.
+- A configuração do Firebase vem do `.env`: `FIREBASE_PROJECT_ID`,
+  `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_API_KEY_ANDROID`,
+  `FIREBASE_APP_ID_ANDROID`, `FIREBASE_API_KEY_IOS`, `FIREBASE_APP_ID_IOS` e
+  `FIREBASE_IOS_BUNDLE_ID`. Sem elas, o app funciona igual, só sem push.
+- No iOS: capability **Push Notifications** no Xcode e a chave de APNs no
+  Firebase.
+
 ## Testes
 
 ```bash
-flutter test test/features/open_finance
+flutter test test/features/open_finance test/features/push_notifications
 ```
 
 As regras de despesa, a fatura do cartão e a sincronização são testadas na
