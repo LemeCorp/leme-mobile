@@ -12,6 +12,7 @@ class _RecordingAdapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];
   Object? body = {
     'created': [{}, {}],
+    'updated': 3,
     'skipped': 1,
   };
   int statusCode = 200;
@@ -91,7 +92,9 @@ void main() {
 
     final imported = result.getOrElse((f) => fail(f.message));
     expect(imported.created, 2);
+    expect(imported.updated, 3);
     expect(imported.skipped, 1);
+    expect(imported.changed, 5);
   });
 
   test('a importação tem mais tempo que o resto da API', () async {

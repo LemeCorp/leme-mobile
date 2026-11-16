@@ -13,8 +13,10 @@ String formatMoney(double value) =>
 String formatSignedMoney(double value) =>
     value < 0 ? '−$_nbsp${_brl(value)}' : '+$_nbsp${_brl(value)}';
 
-/// Saída de dinheiro: "− R$ 412,35".
-String formatExpense(double value) => '−$_nbsp${_brl(value)}';
+/// Saída de dinheiro: "− R$ 412,35". Despesa negativa é crédito (estorno,
+/// pagamento antecipado da fatura): "+ R$ 86,98".
+String formatExpense(double value) =>
+    value < 0 ? '+$_nbsp${_brl(value)}' : '−$_nbsp${_brl(value)}';
 
 /// "6,91%" com casas configuráveis.
 String formatPercent(double value, {int decimals = 0}) =>

@@ -61,9 +61,24 @@ const _restaurants = OpenFinanceCategory(
   parentDescription: 'Food and drinks',
 );
 
+const _cardFees = OpenFinanceCategory(
+  id: '16030000',
+  description: 'Credit card fees',
+  parentId: '16000000',
+  parentDescription: 'Bank fees',
+);
+
+const _automaticInvestment = OpenFinanceCategory(
+  id: '03010000',
+  description: 'Automatic investment',
+  parentId: '03000000',
+  parentDescription: 'Investments',
+);
+
 void main() {
   group('cartão de crédito', () {
-    test('compras viram despesas; pagamento, estorno e cashback não', () {
+    test('compras viram despesas, estorno e cashback abatem; o pagamento da '
+        'fatura anterior fica de fora', () {
       final expenses = OpenFinanceExpenseRules.expensesFrom(
         account: _card,
         transactions: [
@@ -71,11 +86,16 @@ void main() {
           _tx('pagamento', -9812.56, description: 'Pagamento recebido'),
           _tx('estorno', -30, operationType: 'ESTORNO'),
           _tx('cashback', -5, operationType: 'CASHBACK'),
+          // Crédito sem pista: abate da fatura, mas não entra.
+          _tx('credito', -12),
         ],
       );
 
-      expect(expenses.map((e) => e.externalId), ['compra']);
-      final purchase = expenses.single;
+      expect(
+        {for (final e in expenses) e.externalId: e.value},
+        {'compra': 42.9, 'estorno': -30, 'cashback': -5},
+      );
+      final purchase = expenses.first;
       expect(purchase.value, 42.9);
       expect(purchase.paymentMethod, 'CREDIT_CARD');
       expect(purchase.installments, 1);
@@ -110,7 +130,14 @@ void main() {
         ],
       );
 
-      expect(expenses.map((e) => e.externalId), ['cantina', 'ifood', 'uber']);
+      expect(
+        [
+          for (final e in expenses)
+            if (e.value > 0) e.externalId,
+        ],
+        ['cantina', 'ifood', 'uber'],
+      );
+      expect(expenses.map((e) => e.externalId), isNot(contains('fatura')));
     });
 
     test('crédito com operationType PAGAMENTO é o pagamento da fatura', () {
@@ -202,16 +229,85 @@ void main() {
       );
     });
 
-    test('tarifa não vira despesa', () {
+    test('tarifas e encargos não viram despesa', () {
       final expenses = OpenFinanceExpenseRules.expensesFrom(
         account: _card,
         transactions: [
           _tx('compra', 42.9, description: 'IFOOD'),
-          _tx('tarifa', 9.9, description: 'Anuidade', operationType: 'TARIFA'),
+          _tx('tarifa', 9.9, description: 'Tarifa', operationType: 'TARIFA'),
+          _tx('anuidade', 35, description: 'Anuidade 3/12'),
+          _tx('iof', 4.08, description: 'IOF de compra internacional'),
+          _tx('juros', 12.4, description: 'Juros de rotativo'),
+          _tx('multa', 7.2, description: 'Multa por atraso'),
+          _tx('saque', 15, description: 'Taxa de saque'),
+          _tx('categoria', 3, categoryId: '16030000'),
+        ],
+        categories: {'16030000': _cardFees},
+      );
+
+      expect(expenses.map((e) => e.externalId), ['compra']);
+    });
+
+    test('no cartão não há investimento: a parcela que o Pluggy põe em '
+        '"Fixed income" é compra, e não vai para Investimentos', () {
+      final expenses = OpenFinanceExpenseRules.expensesFrom(
+        account: _card,
+        transactions: [
+          _tx('compra', 42.9, description: 'IFOOD'),
+          // Nubank, fatura de 04/12: "RCA*1058358P1 9/10" em Fixed income.
+          _tx(
+            'rca',
+            1186.29,
+            description: 'RCA*1058358P1 9/10',
+            categoryId: '03010000',
+          ),
+        ],
+        categories: {'03010000': _automaticInvestment},
+      );
+
+      expect(expenses.map((e) => e.externalId), ['compra', 'rca']);
+      expect(expenses.last.category, 'OTHERS');
+      expect(expenses.last.externalCategory, 'Automatic investment');
+    });
+
+    test('o total dos itens é como o da fatura: compras e tarifas, menos '
+        'estornos, sem o pagamento', () {
+      final total = OpenFinanceExpenseRules.cardItemsTotal([
+        _tx('compra', 42.9, description: 'IFOOD'),
+        _tx('tarifa', 9.9, description: 'Anuidade', operationType: 'TARIFA'),
+        _tx('troco', 0.6, description: 'Arredondamento investido'),
+        _tx('estorno', -10, description: 'Estorno - Loja'),
+        _tx(
+          'pagamento',
+          -500,
+          description: 'Pagamento recebido',
+          operationType: 'PAGAMENTO_FATURA',
+        ),
+      ]);
+
+      expect(total, closeTo(42.9 + 9.9 + 0.6 - 10, 0.001));
+    });
+
+    test('tarifa devolvida fica com a tarifa: fora das despesas, as duas', () {
+      final expenses = OpenFinanceExpenseRules.expensesFrom(
+        account: _card,
+        transactions: [
+          _tx('compra', 117.38, description: 'Cloudflare'),
+          _tx('iof', 4.10, description: 'IOF de compra internacional'),
+          _tx('volta', -4.10, description: 'IOF de volta de Cloudflare'),
+          _tx('anuidade', 35, description: 'Anuidade'),
+          _tx('estorno', -35, description: 'Estorno de anuidade'),
         ],
       );
 
       expect(expenses.map((e) => e.externalId), ['compra']);
+      expect(
+        OpenFinanceExpenseRules.cardItemKind(
+          _tx('e', -35, description: 'Estorno de anuidade'),
+          1,
+        ),
+        OpenFinanceCardItemKind.fee,
+      );
     });
 
     test('compra internacional entra pelo valor em reais', () {
@@ -249,6 +345,23 @@ void main() {
 
       expect(expense.description, 'MAGALU (2/10)');
       expect(expense.value, 150);
+    });
+
+    test('parcela já escrita na descrição não repete', () {
+      final [expense] = OpenFinanceExpenseRules.expensesFrom(
+        account: _card,
+        transactions: [
+          _tx(
+            'p',
+            5.59,
+            description: 'Shopee *Bahwolfcomimpe 4/5',
+            installment: 4,
+            installments: 5,
+          ),
+        ],
+      );
+
+      expect(expense.description, 'Shopee *Bahwolfcomimpe 4/5');
     });
 
     test('a categoria do Pluggy vai junto, em português, e escolhe a do '
@@ -312,7 +425,7 @@ void main() {
       expect(expenses.single.paymentMethod, 'DEBIT_CARD');
     });
 
-    test('tarifa não vira despesa', () {
+    test('tarifas e encargos não viram despesa', () {
       final expenses = OpenFinanceExpenseRules.expensesFrom(
         account: _checking,
         transactions: [
@@ -323,10 +436,49 @@ void main() {
             description: 'Tarifa TED',
             operationType: 'TARIFA',
           ),
+          _tx('pacote', -29.9, operationType: 'PACOTE_TARIFA_SERVICOS'),
+          _tx('avulsa', -2, operationType: 'TARIFA_SERVICOS_AVULSOS'),
+          _tx('cheque', -18, operationType: 'ENCARGOS_JUROS_CHEQUE_ESPECIAL'),
+          _tx('iof', -1.2, description: 'IOF sobre saldo devedor'),
+          _tx('cesta', -19.9, description: 'Cesta de serviços'),
+          _tx('categoria', -5, categoryId: '16030000'),
         ],
+        categories: {'16030000': _cardFees},
       );
 
       expect(expenses.map((e) => e.externalId), ['pix']);
+    });
+
+    test('taxa e multa na conta corrente podem ser gastos de verdade', () {
+      final expenses = OpenFinanceExpenseRules.expensesFrom(
+        account: _checking,
+        transactions: [
+          _tx('condominio', -650, description: 'Pix Taxa de condomínio'),
+          _tx('detran', -195.23, description: 'Boleto DETRAN multa'),
+        ],
+      );
+
+      expect(expenses.map((e) => e.externalId), ['condominio', 'detran']);
+    });
+
+    test('aplicações em investimento não viram despesa', () {
+      final expenses = OpenFinanceExpenseRules.expensesFrom(
+        account: _checking,
+        transactions: [
+          _tx('mercado', -120, description: 'Supermercado'),
+          _tx('rdb', -300, description: 'Aplicação RDB'),
+          _tx('auto', -150, description: 'APLIC AUTOMATICA'),
+          _tx('guardado', -200, description: 'Dinheiro guardado'),
+          _tx('caixinha', -100, description: 'Guardado na Caixinha'),
+          _tx('tesouro', -500, description: 'Compra Tesouro Direto'),
+          _tx('poupanca', -80, description: 'Transferência para poupança'),
+          _tx('folha', -90, category: 'Fixed income'),
+          _tx('categoria', -60, categoryId: '03010000'),
+        ],
+        categories: {'03010000': _automaticInvestment},
+      );
+
+      expect(expenses.map((e) => e.externalId), ['mercado']);
     });
 
     test('saída em outra moeda entra pelo valor em reais', () {
@@ -437,6 +589,15 @@ void main() {
     test('classifica compra, crédito e tarifa', () {
       OpenFinanceCardItemKind kind(OpenFinanceTransaction t) =>
           OpenFinanceExpenseRules.cardItemKind(t, 1);
+
+      expect(
+        kind(_tx('i', 4.08, description: 'IOF compra exterior')),
+        OpenFinanceCardItemKind.fee,
+      );
+      expect(
+        kind(_tx('r', 0.6, description: 'Arredondamento investido')),
+        OpenFinanceCardItemKind.purchase,
+      );
 
       expect(kind(_tx('c', 42.9)), OpenFinanceCardItemKind.purchase);
       expect(

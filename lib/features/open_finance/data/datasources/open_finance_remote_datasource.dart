@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../models/open_finance_account_model.dart';
+import '../models/open_finance_bill_model.dart';
 import '../models/open_finance_item_model.dart';
 import '../models/open_finance_transaction_model.dart';
 
@@ -106,6 +107,30 @@ class OpenFinanceRemoteDataSource {
     if (next == null || next.isEmpty) return null;
     final after = Uri.parse(next).queryParameters['after'];
     return after == null || after.isEmpty ? null : after;
+  }
+
+  /// Faturas do cartão da conta, página por página (`GET /bills`).
+  Future<List<OpenFinanceBillModel>> getBills(
+    String accountId, {
+    required String apiKey,
+  }) async {
+    final bills = <OpenFinanceBillModel>[];
+    var page = 1;
+    var totalPages = 1;
+    do {
+      final response = await _dio.get(
+        '/bills',
+        queryParameters: {'accountId': accountId, 'page': page},
+        options: _withApiKey(apiKey),
+      );
+      final data = response.data as Map<String, dynamic>;
+      bills.addAll([
+        for (final json in data['results'] as List<dynamic>? ?? const [])
+          OpenFinanceBillModel.fromJson(json as Map<String, dynamic>),
+      ]);
+      totalPages = (data['totalPages'] as num?)?.toInt() ?? 1;
+    } while (++page <= totalPages && page <= _maxPages);
+    return bills;
   }
 
   /// Todas as categorias do Pluggy, página por página.

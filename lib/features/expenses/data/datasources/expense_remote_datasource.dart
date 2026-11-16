@@ -59,6 +59,7 @@ class ExpenseRemoteDataSource {
   ) async {
     final userId = await _getUserId();
     var created = 0;
+    var updated = 0;
     var skipped = 0;
     for (var start = 0; start < expenses.length; start += importBatchSize) {
       final batch = expenses.sublist(
@@ -67,9 +68,14 @@ class ExpenseRemoteDataSource {
       );
       final result = await _importBatch(userId, batch);
       created += result.created;
+      updated += result.updated;
       skipped += result.skipped;
     }
-    return ExpenseImportResult(created: created, skipped: skipped);
+    return ExpenseImportResult(
+      created: created,
+      updated: updated,
+      skipped: skipped,
+    );
   }
 
   Future<ExpenseImportResult> _importBatch(
@@ -103,6 +109,7 @@ class ExpenseRemoteDataSource {
     final data = response.data as Map<String, dynamic>;
     return ExpenseImportResult(
       created: (data['created'] as List<dynamic>? ?? const []).length,
+      updated: (data['updated'] as num?)?.toInt() ?? 0,
       skipped: (data['skipped'] as num?)?.toInt() ?? 0,
     );
   }

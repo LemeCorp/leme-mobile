@@ -45,10 +45,19 @@ class ExternalExpense {
   );
 }
 
-/// Quantas despesas entraram e quantas já tinham sido importadas antes.
+/// Quantas despesas entraram, quantas já importadas foram corrigidas (data
+/// ou descrição mudou) e quantas já estavam em dia.
 class ExpenseImportResult {
   final int created;
+  final int updated;
   final int skipped;
 
-  const ExpenseImportResult({required this.created, required this.skipped});
+  const ExpenseImportResult({
+    required this.created,
+    required this.skipped,
+    this.updated = 0,
+  });
+
+  /// Despesas novas ou corrigidas: o que muda a lista do mês.
+  int get changed => created + updated;
 }
