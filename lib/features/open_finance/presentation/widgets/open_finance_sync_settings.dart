@@ -10,7 +10,7 @@ import '../controllers/open_finance_sync_controller.dart';
 import 'open_finance_style.dart';
 
 /// "Configurações" de uma conta: sincronizar os gastos do mês com a lista
-/// de despesas do Leme. A escolha fica guardada no aparelho.
+/// de despesas do Leme. A escolha fica guardada na API.
 class OpenFinanceSyncSettingsSection extends StatefulWidget {
   final OpenFinanceAccount account;
 

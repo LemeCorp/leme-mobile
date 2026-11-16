@@ -1,4 +1,4 @@
-/// Sincronização de gastos de uma conta, guardada no aparelho.
+/// Sincronização de gastos de uma conta, guardada na API.
 class OpenFinanceSyncSettings {
   /// Gastos do mês viram despesas no Leme.
   final bool enabled;

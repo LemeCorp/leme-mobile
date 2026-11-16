@@ -11,7 +11,7 @@ enum OpenFinanceSyncStatus { loading, idle, syncing }
 /// sincroniza na hora.
 class OpenFinanceSyncController extends ChangeNotifier with SafeNotifier {
   final GetOpenFinanceSyncSettingsUseCase _getSettings;
-  final SaveOpenFinanceSyncSettingsUseCase _saveSettings;
+  final SetOpenFinanceSyncEnabledUseCase _setEnabled;
   final SyncOpenFinanceExpensesUseCase _sync;
 
   late String _accountId;
@@ -19,7 +19,7 @@ class OpenFinanceSyncController extends ChangeNotifier with SafeNotifier {
   OpenFinanceSyncSettings _settings = const OpenFinanceSyncSettings();
   String? _errorMessage;
 
-  OpenFinanceSyncController(this._getSettings, this._saveSettings, this._sync);
+  OpenFinanceSyncController(this._getSettings, this._setEnabled, this._sync);
 
   OpenFinanceSyncStatus get status => _status;
   OpenFinanceSyncSettings get settings => _settings;
@@ -47,7 +47,7 @@ class OpenFinanceSyncController extends ChangeNotifier with SafeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final saved = await _saveSettings.execute(_accountId, _settings);
+    final saved = await _setEnabled.execute(_accountId, enabled);
     if (saved.isLeft()) {
       _settings = previous;
       _errorMessage = saved.getLeft().toNullable()!.message;

@@ -15,7 +15,7 @@ import '../features/patrimony/presentation/pages/patrimony_page.dart';
 import '../features/loans/presentation/pages/loans_page.dart';
 import '../features/open_finance/domain/entities/open_finance_account.dart';
 import '../features/open_finance/domain/entities/open_finance_bank.dart';
-import '../features/open_finance/domain/entities/open_finance_credentials.dart';
+import '../features/open_finance/domain/entities/open_finance_session.dart';
 import '../features/open_finance/presentation/pages/open_finance_account_detail_page.dart';
 import '../features/open_finance/presentation/pages/open_finance_accounts_page.dart';
 import '../features/open_finance/presentation/pages/open_finance_bank_page.dart';
@@ -59,18 +59,18 @@ class AppPages {
               overview:
                   ModalRoute.of(context)!.settings.arguments! as BudgetOverview,
             ),
-        // Sem argumentos, entra sozinho com o login guardado; com as
-        // credenciais, abre o login preenchido para editar.
+        // Sem argumentos, entra sozinho com o login guardado; com a sessão,
+        // abre o login preenchido para editar.
         AppRoutes.openFinance: (context) {
-          final credentials = ModalRoute.of(context)!.settings.arguments
-              as OpenFinanceCredentials?;
-          return credentials == null
+          final session = ModalRoute.of(context)!.settings.arguments
+              as OpenFinanceSession?;
+          return session == null
               ? const OpenFinanceEntryPage()
-              : OpenFinanceLoginPage(initialCredentials: credentials);
+              : OpenFinanceLoginPage(initialSession: session);
         },
         AppRoutes.openFinanceAccounts: (context) => OpenFinanceAccountsPage(
-              credentials: ModalRoute.of(context)!.settings.arguments!
-                  as OpenFinanceCredentials,
+              session: ModalRoute.of(context)!.settings.arguments!
+                  as OpenFinanceSession,
             ),
         AppRoutes.openFinanceBank: (context) => OpenFinanceBankPage(
               bank: ModalRoute.of(context)!.settings.arguments!

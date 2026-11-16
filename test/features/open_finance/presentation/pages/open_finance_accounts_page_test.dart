@@ -2,7 +2,7 @@ import 'package:finance_app_mobile/core/error/api_failure.dart';
 import 'package:finance_app_mobile/core/theme/app_theme.dart';
 import 'package:finance_app_mobile/core/widgets/leme/leme.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_account.dart';
-import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_credentials.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_session.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_account_detail_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_accounts_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_bank_page.dart';
@@ -15,10 +15,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../fakes.dart';
 
-const _credentials = OpenFinanceCredentials(
-  clientId: 'meu-client-id',
-  clientSecret: 'meu-segredo',
-);
+const _session = OpenFinanceSession(clientId: 'meu-client-id');
 
 const _nubankId = '241abc67-8762-401a-80d1-a8d69866616c';
 
@@ -32,6 +29,8 @@ final _nubank = fakeBank(
       id: 'acc-1',
       itemId: _nubankId,
       name: 'Nu Pagamentos S.A. - Instituição de Pagamento',
+      // A API não usa a razão social como nome do produto.
+      productName: '',
       number: '05257977-1',
       balance: 0,
     ),
@@ -39,12 +38,14 @@ final _nubank = fakeBank(
       id: 'acc-2',
       itemId: _nubankId,
       name: 'ultraviolet-black',
+      productName: 'Ultraviolet Black',
       type: OpenFinanceAccountType.creditCard,
       number: '**** 4321',
       balance: 9812.56,
       creditData: const OpenFinanceCreditData(
         creditLimit: 20000,
         availableCreditLimit: 10187.44,
+        usedCreditLimit: 9812.56,
       ),
     ),
   ],
@@ -81,7 +82,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
-        home: const OpenFinanceAccountsPage(credentials: _credentials),
+        home: const OpenFinanceAccountsPage(session: _session),
         routes: AppPages.routes,
       ),
     );
@@ -338,7 +339,7 @@ void main() {
     expect(find.text(sessionExpiredFailure.message), findsOneWidget);
   });
 
-  testWidgets('o ícone de editar login abre o login preenchido', (
+  testWidgets('o ícone de editar login abre o login com o Client ID', (
     tester,
   ) async {
     await pumpPage(tester);
@@ -349,7 +350,6 @@ void main() {
     expect(find.byType(OpenFinanceLoginPage), findsOneWidget);
     expect(find.text('Editar login'), findsOneWidget);
     expect(find.text('meu-client-id'), findsOneWidget);
-    expect(find.text('meu-segredo'), findsOneWidget);
     expect(find.text('Salvar'), findsOneWidget);
   });
 
@@ -374,7 +374,9 @@ void main() {
     await tester.tap(find.byTooltip('Editar login'));
     await tester.pumpAndSettle();
 
-    expect(find.text('segredo-novo'), findsOneWidget);
+    // O Client Secret fica só na API.
+    expect(find.text('meu-client-id'), findsOneWidget);
+    expect(find.text('segredo-novo'), findsNothing);
   });
 
   testWidgets('voltar do editar login mantém o login anterior', (tester) async {

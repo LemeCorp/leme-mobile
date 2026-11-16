@@ -1,6 +1,6 @@
 import 'package:finance_app_mobile/core/error/api_failure.dart';
 import 'package:finance_app_mobile/core/theme/app_theme.dart';
-import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_credentials.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_session.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_accounts_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_login_page.dart';
 import 'package:finance_app_mobile/routes/app_routes.dart';
@@ -35,9 +35,9 @@ void main() {
         home: const OpenFinanceLoginPage(),
         routes: {
           AppRoutes.openFinanceAccounts: (context) => OpenFinanceAccountsPage(
-            credentials:
+            session:
                 ModalRoute.of(context)!.settings.arguments!
-                    as OpenFinanceCredentials,
+                    as OpenFinanceSession,
           ),
         },
       ),
@@ -79,10 +79,10 @@ void main() {
     final sent = repository.authenticated.single;
     expect(sent.clientId, 'meu-client-id');
     expect(sent.clientSecret, 'meu-segredo');
-    final credentials = tester
+    final session = tester
         .widget<OpenFinanceAccountsPage>(find.byType(OpenFinanceAccountsPage))
-        .credentials;
-    expect(credentials.clientId, 'meu-client-id');
+        .session;
+    expect(session.clientId, 'meu-client-id');
   });
 
   testWidgets('credenciais recusadas mostram o erro e ficam na tela', (
@@ -117,24 +117,20 @@ void main() {
     expect(find.byTooltip('Ocultar Client Secret'), findsOneWidget);
   });
 
-  testWidgets('editando, abre preenchido e devolve o login novo ao salvar', (
-    tester,
-  ) async {
-    OpenFinanceCredentials? result;
+  testWidgets('editando, abre com o Client ID, pede o Client Secret de novo e '
+      'devolve o login novo ao salvar', (tester) async {
+    OpenFinanceSession? result;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
-              result = await Navigator.push<OpenFinanceCredentials>(
+              result = await Navigator.push<OpenFinanceSession>(
                 context,
                 MaterialPageRoute(
                   builder: (_) => const OpenFinanceLoginPage(
-                    initialCredentials: OpenFinanceCredentials(
-                      clientId: 'id-antigo',
-                      clientSecret: 'segredo-antigo',
-                    ),
+                    initialSession: OpenFinanceSession(clientId: 'id-antigo'),
                   ),
                 ),
               );
@@ -150,7 +146,8 @@ void main() {
     expect(find.text('Editar login'), findsOneWidget);
     expect(find.text('Entrar'), findsNothing);
     expect(_editable(tester, _clientId).controller.text, 'id-antigo');
-    expect(_editable(tester, _clientSecret).controller.text, 'segredo-antigo');
+    // O Client Secret fica só na API: não volta para o app.
+    expect(_editable(tester, _clientSecret).controller.text, isEmpty);
 
     await tester.enterText(_clientSecret, 'segredo-novo');
     await tester.tap(find.text('Salvar'));
@@ -159,6 +156,6 @@ void main() {
 
     expect(find.byType(OpenFinanceLoginPage), findsNothing);
     expect(result?.clientId, 'id-antigo');
-    expect(result?.clientSecret, 'segredo-novo');
+    expect(repository.authenticated.single.clientSecret, 'segredo-novo');
   });
 }

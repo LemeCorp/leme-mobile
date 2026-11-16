@@ -5,17 +5,18 @@ import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/entities/open_finance_credentials.dart';
+import '../../domain/entities/open_finance_session.dart';
 import '../controllers/open_finance_login_controller.dart';
 
 /// Entra no Pluggy com o Client ID e o Client Secret da aplicação.
 ///
-/// Sem [initialCredentials], entra e abre a tela de contas. Com elas, abre
-/// os campos preenchidos para editar o login e fecha devolvendo as novas
-/// [OpenFinanceCredentials].
+/// Sem [initialSession], entra e abre a tela de contas. Com ela, abre o
+/// Client ID preenchido para editar o login (o Client Secret fica na API e
+/// é informado de novo) e fecha devolvendo a nova [OpenFinanceSession].
 class OpenFinanceLoginPage extends StatefulWidget {
-  final OpenFinanceCredentials? initialCredentials;
+  final OpenFinanceSession? initialSession;
 
-  const OpenFinanceLoginPage({super.key, this.initialCredentials});
+  const OpenFinanceLoginPage({super.key, this.initialSession});
 
   @override
   State<OpenFinanceLoginPage> createState() => _OpenFinanceLoginPageState();
@@ -25,14 +26,12 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
   final _controller = injector<OpenFinanceLoginController>();
   final _formKey = GlobalKey<FormState>();
   late final _clientIdController = TextEditingController(
-    text: widget.initialCredentials?.clientId,
+    text: widget.initialSession?.clientId,
   );
-  late final _clientSecretController = TextEditingController(
-    text: widget.initialCredentials?.clientSecret,
-  );
+  final _clientSecretController = TextEditingController();
   bool _obscureSecret = true;
 
-  bool get _editing => widget.initialCredentials != null;
+  bool get _editing => widget.initialSession != null;
 
   @override
   void dispose() {
@@ -62,13 +61,14 @@ class _OpenFinanceLoginPageState extends State<OpenFinanceLoginPage> {
       return;
     }
 
+    final session = _controller.session!;
     if (_editing) {
-      Navigator.pop(context, credentials);
+      Navigator.pop(context, session);
     } else {
       Navigator.pushReplacementNamed(
         context,
         AppRoutes.openFinanceAccounts,
-        arguments: credentials,
+        arguments: session,
       );
     }
   }

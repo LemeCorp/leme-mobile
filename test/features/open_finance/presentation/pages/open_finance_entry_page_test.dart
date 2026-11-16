@@ -1,5 +1,5 @@
 import 'package:finance_app_mobile/core/theme/app_theme.dart';
-import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_credentials.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_session.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_accounts_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_login_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/widgets/open_finance_bank_card.dart';
@@ -11,10 +11,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../fakes.dart';
 
-const _credentials = OpenFinanceCredentials(
-  clientId: 'meu-client-id',
-  clientSecret: 'meu-segredo',
-);
+const _session = OpenFinanceSession(clientId: 'meu-client-id');
 
 final _nubank = fakeBank(
   itemId: 'item-nu',
@@ -58,7 +55,7 @@ void main() {
   testWidgets('com login guardado, pula o login e abre as contas', (
     tester,
   ) async {
-    repository.session = _credentials;
+    repository.session = _session;
 
     await openOpenFinance(tester);
 
@@ -67,7 +64,7 @@ void main() {
     final page = tester.widget<OpenFinanceAccountsPage>(
       find.byType(OpenFinanceAccountsPage),
     );
-    expect(page.credentials.clientId, 'meu-client-id');
+    expect(page.session.clientId, 'meu-client-id');
     expect(find.byType(OpenFinanceBankCard), findsOneWidget);
     expect(repository.authenticated, isEmpty);
   });
