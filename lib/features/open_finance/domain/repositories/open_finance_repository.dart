@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/api_failure.dart';
 import '../entities/open_finance_bank.dart';
+import '../entities/open_finance_bill.dart';
 import '../entities/open_finance_credentials.dart';
 import '../entities/open_finance_sync.dart';
 import '../entities/open_finance_transaction.dart';
@@ -45,6 +46,10 @@ abstract class OpenFinanceRepository {
     required DateTime from,
     required DateTime to,
   });
+
+  /// Faturas de uma conta de cartão de crédito, com o total oficial e o
+  /// dia do fechamento de cada uma.
+  Future<Either<ApiFailure, List<OpenFinanceBill>>> getBills(String accountId);
 
   /// Categorias do Pluggy, com os nomes em português.
   Future<Either<ApiFailure, List<OpenFinanceCategory>>> getCategories();

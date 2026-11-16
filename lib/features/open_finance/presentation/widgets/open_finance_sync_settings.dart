@@ -60,11 +60,19 @@ class _OpenFinanceSyncSettingsSectionState
       showLemeSnackBar(context, outcome.error!, error: true);
       return;
     }
-    showLemeSnackBar(context, switch (outcome.imported) {
-      0 => _nothingNew(outcome),
-      1 => '1 gasto entrou nas despesas',
-      final count => '$count gastos entraram nas despesas',
-    });
+    if (outcome.synced == 0) {
+      showLemeSnackBar(context, _nothingNew(outcome));
+      return;
+    }
+    final synced = outcome.synced == 1
+        ? '1 gasto sincronizado'
+        : '${outcome.synced} gastos sincronizados';
+    final changed = switch (outcome.imported) {
+      0 => 'nenhum novo',
+      1 => '1 novo ou atualizado',
+      final count => '$count novos ou atualizados',
+    };
+    showLemeSnackBar(context, '$synced · $changed');
   }
 
   /// Diz o período buscado e o que o Pluggy devolveu, para dar para
@@ -83,9 +91,11 @@ class _OpenFinanceSyncSettingsSectionState
   }
 
   String get _description => widget.account.isCreditCard
-      ? 'Cada compra, do fechamento deste mês ao do próximo, vira uma '
-            'despesa no Leme, no cartão em que foi feita: o físico, os '
-            'virtuais e os adicionais entram na página de cartões.'
+      ? 'A fatura do mês do cartão (a que fecha neste mês) vira despesas '
+            'no Leme: cada compra e cada parcela cobrada nela, no cartão em '
+            'que foi feita (o físico, os virtuais e os adicionais entram na '
+            'página de cartões). O que é do fim do mês anterior entra no '
+            'dia 1.'
       : 'Pix, boleto e débito, do fechamento deste mês ao do próximo, viram '
             'despesas no Leme. Pagamento de fatura e transferências entre '
             'suas contas ficam de fora.';

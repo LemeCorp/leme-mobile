@@ -33,13 +33,54 @@ class OpenFinanceTransactionModel extends Equatable {
     return DateTime(utc.year, utc.month, utc.day);
   }
 
+  static final _dateOnly = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  /// Campos que podem vir só como dia ("2026-11-04") ou com hora; um dia
+  /// solto não passa por UTC, senão viraria o dia anterior no Brasil.
+  static DateTime? _dayOrNull(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    final match = _dateOnly.firstMatch(value);
+    if (match != null) {
+      return DateTime(
+        int.parse(match[1]!),
+        int.parse(match[2]!),
+        int.parse(match[3]!),
+      );
+    }
+    return DateTime.tryParse(value) == null ? null : _day(value);
+  }
+
+  static final _billPeriod = RegExp(r'^\d{4}-\d{2}$');
+
+  /// "4/5" no fim da descrição ("Shopee *Loja 4/5"): parcela 4 de 5, para
+  /// quando o banco não manda `installmentNumber`/`totalInstallments`.
+  static final _installmentSuffix = RegExp(r'(\d{1,3})/(\d{1,3})\s*$');
+
+  static (int, int)? _installmentFromDescription(String description) {
+    final match = _installmentSuffix.firstMatch(description);
+    if (match == null) return null;
+    final number = int.parse(match[1]!);
+    final total = int.parse(match[2]!);
+    return total > 1 && number >= 1 && number <= total ? (number, total) : null;
+  }
+
+  /// "2026-12", ou nulo quando o Pluggy manda outra coisa.
+  static String? _period(Object? value) =>
+      value is String && _billPeriod.hasMatch(value) ? value : null;
+
   OpenFinanceTransaction toEntity() {
     final payment = json['paymentData'] as Map<String, dynamic>?;
     final card = json['creditCardMetadata'] as Map<String, dynamic>?;
+    final description = (json['description'] as String? ?? '').trim();
+    final installment =
+        (card?['installmentNumber'] as num?)?.toInt() == null ||
+            (card?['totalInstallments'] as num?)?.toInt() == null
+        ? _installmentFromDescription(description)
+        : null;
     return OpenFinanceTransaction(
       id: json['id'] as String,
       accountId: json['accountId'] as String? ?? '',
-      description: (json['description'] as String? ?? '').trim(),
+      description: description,
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
       currencyCode: json['currencyCode'] as String?,
       amountInAccountCurrency: (json['amountInAccountCurrency'] as num?)
@@ -55,9 +96,16 @@ class OpenFinanceTransactionModel extends Equatable {
       receiverDocument: _document(
         payment?['receiver'] as Map<String, dynamic>?,
       ),
-      installmentNumber: (card?['installmentNumber'] as num?)?.toInt(),
-      totalInstallments: (card?['totalInstallments'] as num?)?.toInt(),
+      installmentNumber:
+          (card?['installmentNumber'] as num?)?.toInt() ?? installment?.$1,
+      totalInstallments:
+          (card?['totalInstallments'] as num?)?.toInt() ?? installment?.$2,
       cardNumber: card?['cardNumber'] as String?,
+      billId: card?['billId'] as String?,
+      billForecastDate: _period(card?['billForecastDate']),
+      billPostDate: _dayOrNull(card?['billPostDate']),
+      purchaseDate: _dayOrNull(card?['purchaseDate']),
+      raw: Map.unmodifiable(json),
     );
   }
 

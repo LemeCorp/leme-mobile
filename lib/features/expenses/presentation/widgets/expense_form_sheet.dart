@@ -207,7 +207,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
         cardId: cardId,
         // A API ignora `installments: null` no update; enviar 1 garante que uma
         // compra que deixou de ser no crédito não continue parcelada.
-        installments: _isCredit ? int.tryParse(_installmentsController.text) : 1,
+        installments: _isCredit
+            ? int.tryParse(_installmentsController.text)
+            : 1,
       );
       error = ok ? null : 'Erro ao atualizar despesa';
       success = 'Despesa atualizada';
@@ -234,7 +236,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
         paymentMethod: _paymentMethod,
         date: _date,
         cardId: cardId,
-        installments: _isCredit ? int.tryParse(_installmentsController.text) : null,
+        installments: _isCredit
+            ? int.tryParse(_installmentsController.text)
+            : null,
       );
       error = controller.status == ExpenseStatus.error
           ? controller.errorMessage ?? 'Erro ao cadastrar despesa'
@@ -277,8 +281,8 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
         label: _isEdit
             ? 'Salvar alterações'
             : _fixed
-                ? 'Adicionar despesa fixa'
-                : 'Adicionar despesa',
+            ? 'Adicionar despesa fixa'
+            : 'Adicionar despesa',
         loading: _saving,
         onPressed: _submit,
       ),
@@ -332,7 +336,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
                 selected: _paymentMethod,
                 onChanged: (value) => setState(() {
                   _paymentMethod = value;
-                  if (value != 'CREDIT_CARD') _installmentsController.text = '1';
+                  if (value != 'CREDIT_CARD') {
+                    _installmentsController.text = '1';
+                  }
                 }),
                 segments: [
                   for (final method in paymentMethods)
@@ -368,7 +374,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
             const SizedBox(height: 18),
             LemeDateField(
               label: _fixed ? 'Vencimento' : 'Data',
-              text: _fixed ? 'Todo dia ${_date.day}' : formatRelativeDate(_date),
+              text: _fixed
+                  ? 'Todo dia ${_date.day}'
+                  : formatRelativeDate(_date),
               onTap: _selectDate,
             ),
             if (!_isEdit) ...[

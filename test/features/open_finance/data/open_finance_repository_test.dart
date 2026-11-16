@@ -170,6 +170,38 @@ class _FakePluggy implements HttpClientAdapter {
         },
       );
     }
+    if (request.path == '/bills') {
+      return (
+        200,
+        {
+          'page': 1,
+          'totalPages': 1,
+          'total': 2,
+          'results': [
+            {
+              'id': 'bill-aberta',
+              'dueDate': '2026-12-10T00:00:00.000Z',
+              'totalAmount': 830.1,
+              'totalAmountCurrencyCode': 'BRL',
+              'financeCharges': <Object?>[],
+              'payments': <Object?>[],
+            },
+            {
+              'id': 'bill-nov',
+              'dueDate': '2026-11-10T00:00:00.000Z',
+              'billClosingDate': '2026-11-03T00:00:00.000Z',
+              'totalAmount': 1083.31,
+              'totalAmountCurrencyCode': 'BRL',
+              'minimumPaymentAmount': 162.49,
+              'financeCharges': [
+                {'id': 'iof', 'type': 'IOF', 'amount': 3.12},
+              ],
+              'payments': <Object?>[],
+            },
+          ],
+        },
+      );
+    }
     if (request.path == '/categories') {
       final page = request.queryParameters['page'] as int? ?? 1;
       return (
@@ -633,6 +665,23 @@ void main() {
       expect(first.isSamePersonTransfer, isFalse);
       expect(first.installmentNumber, 2);
       expect(first.totalInstallments, 3);
+    });
+
+    test('faturas do cartão: total oficial, fechamento e encargos', () async {
+      await repository.authenticate(_credentials);
+
+      final bills = (await repository.getBills(
+        'acc-1',
+      )).getOrElse((f) => fail(f.message));
+
+      final request = pluggy.requests.singleWhere((r) => r.path == '/bills');
+      expect(request.queryParameters['accountId'], 'acc-1');
+      expect(bills.map((b) => b.id), ['bill-aberta', 'bill-nov']);
+      expect(bills.first.closeDate, isNull);
+      expect(bills.last.closeDate, DateTime(2026, 11, 3));
+      expect(bills.last.totalAmount, 1083.31);
+      expect(bills.last.minimumPayment, 162.49);
+      expect(bills.last.financeCharges, 3.12);
     });
 
     test('categorias: todas as páginas, uma vez por sessão', () async {

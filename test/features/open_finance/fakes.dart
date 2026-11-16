@@ -6,6 +6,7 @@ import 'package:finance_app_mobile/features/expenses/domain/entities/external_ex
 import 'package:finance_app_mobile/features/expenses/domain/repositories/expenses_repository.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_account.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_bank.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_bill.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_credentials.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_sync.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_transaction.dart';
@@ -64,6 +65,20 @@ OpenFinanceBank fakeBank({
   accounts: accounts,
 );
 
+OpenFinanceBill fakeBill({
+  String id = 'bill-1',
+  required DateTime dueDate,
+  DateTime? closeDate,
+  double totalAmount = 0,
+  double financeCharges = 0,
+}) => OpenFinanceBill(
+  id: id,
+  dueDate: dueDate,
+  closeDate: closeDate,
+  totalAmount: totalAmount,
+  financeCharges: financeCharges,
+);
+
 const sessionExpiredFailure = ApiFailure(
   'Sua sessão do Open Finance expirou. Entre de novo com o Client ID e o '
   'Client Secret.',
@@ -86,6 +101,9 @@ class FakeOpenFinanceRepository implements OpenFinanceRepository {
 
   /// Transações de cada conta, pelo id da conta.
   final transactions = <String, List<OpenFinanceTransaction>>{};
+
+  /// Faturas de cada conta de cartão, pelo id da conta.
+  final bills = <String, List<OpenFinanceBill>>{};
   List<OpenFinanceCategory> categories = const [];
   final syncSettings = <String, OpenFinanceSyncSettings>{};
   final transactionRequests = <(String, DateTime, DateTime)>[];
@@ -166,8 +184,18 @@ class FakeOpenFinanceRepository implements OpenFinanceRepository {
     required DateTime to,
   }) async {
     transactionRequests.add((accountId, from, to));
-    return Right(transactions[accountId] ?? const []);
+    // Como o Pluggy: só o que está no período pedido.
+    return Right([
+      for (final transaction in transactions[accountId] ?? const [])
+        if (!transaction.date.isBefore(from) && !transaction.date.isAfter(to))
+          transaction,
+    ]);
   }
+
+  @override
+  Future<Either<ApiFailure, List<OpenFinanceBill>>> getBills(
+    String accountId,
+  ) async => Right(bills[accountId] ?? const []);
 
   @override
   Future<Either<ApiFailure, List<OpenFinanceCategory>>> getCategories() async =>
@@ -302,15 +330,19 @@ void registerOpenFinance(
   CardRepository? cards,
   ExpensesRepository? expenses,
 }) {
+  // Relógio fixo: a fatura "deste mês" do cartão de teste (fechamento 3)
+  // vai de 04/10 a 03/11/2026, aconteça o teste quando acontecer.
+  DateTime now() => DateTime(2026, 11, 14);
   final sync = SyncOpenFinanceExpensesUseCase(
     repository,
     cards ?? FakeCardRepository(),
     expenses ?? FakeExpensesRepository(),
+    now: now,
   );
   GetIt.instance
     ..registerFactory<OpenFinanceStatementController>(
       () => OpenFinanceStatementController(
-        GetOpenFinanceStatementUseCase(repository),
+        GetOpenFinanceStatementUseCase(repository, now: now),
       ),
     )
     ..registerFactory<OpenFinanceSyncController>(

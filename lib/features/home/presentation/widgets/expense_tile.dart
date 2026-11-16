@@ -109,7 +109,12 @@ class ExpenseTile extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(formatExpense(expense.value), style: AppTextStyles.rowValue),
+              Text(
+                formatExpense(expense.value),
+                style: expense.value < 0
+                    ? AppTextStyles.rowValue.copyWith(color: AppColors.success)
+                    : AppTextStyles.rowValue,
+              ),
               const SizedBox(height: 2),
               Text(
                 date == null ? expense.date : formatDayMonth(date),

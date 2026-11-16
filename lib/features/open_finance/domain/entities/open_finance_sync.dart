@@ -55,8 +55,11 @@ class OpenFinanceSyncSettings {
 class OpenFinanceAccountSync {
   final String accountId;
 
-  /// Despesas novas no Leme.
+  /// Despesas novas (ou corrigidas) no Leme nesta rodada.
   final int imported;
+
+  /// Gastos do período enviados ao Leme, novos ou que já estavam lá.
+  final int synced;
 
   /// Transações que o Pluggy devolveu no período.
   final int found;
@@ -71,6 +74,7 @@ class OpenFinanceAccountSync {
   const OpenFinanceAccountSync({
     required this.accountId,
     this.imported = 0,
+    this.synced = 0,
     this.found = 0,
     this.from,
     this.to,

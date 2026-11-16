@@ -293,6 +293,18 @@ class _HomePageState extends State<HomePage> with RouteAware {
                     : '${expenses.length} lançamentos · ${formatMoney(_sum(expenses))}',
                 style: AppTextStyles.caption,
               ),
+              if (_synced(expenses) case final synced when synced.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    synced.length == 1
+                        ? '1 sincronizado do Open Finance · '
+                              '${formatMoney(_sum(synced))}'
+                        : '${synced.length} sincronizados do Open Finance · '
+                              '${formatMoney(_sum(synced))}',
+                    style: AppTextStyles.caption,
+                  ),
+                ),
               const SizedBox(height: 12),
               if (expenses.isEmpty)
                 LemeCard(
@@ -321,17 +333,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
   Widget _buildExpenseTile(Expense expense) {
     final isFixed = expense.id.startsWith('fixed_');
     final isEditable = !isFixed && !expense.isLoanInstallment;
+    // O formulário só aceita valor positivo; um crédito da fatura só sai.
+    final isCredit = expense.value < 0;
     return ExpenseTile(
       key: ValueKey(expense.id),
       expense: expense,
       isFixed: isFixed,
-      onEdit: isEditable ? () => _onEditExpense(expense) : null,
+      onEdit: isEditable && !isCredit ? () => _onEditExpense(expense) : null,
       onDelete: isEditable ? () => _onDeleteExpense(expense) : null,
     );
   }
 
   double _sum(List<Expense> expenses) =>
       expenses.fold<double>(0, (total, e) => total + e.value);
+
+  List<Expense> _synced(List<Expense> expenses) =>
+      expenses.where((e) => e.isFromOpenFinance).toList();
 
   List<Expense> get _filteredExpenses {
     var expenses = _controller.expenses;
