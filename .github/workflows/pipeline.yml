@@ -139,10 +139,32 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Send Telegram Notification
-        uses: appleboy/telegram-action@master
-        with:
-          to: ${{ secrets.TELEGRAM_CHAT_ID }}
-          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          format: html
-          disable_web_page_preview: true
-          message: ${{ steps.msg.outputs.text }}
+        env:
+          CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MESSAGE: ${{ steps.msg.outputs.text }}
+        run: |
+          # A conexão com api.telegram.org às vezes cai no runner, por isso o retry.
+          # Sem --fail: erro 4xx (token/chat inválido) não é repetido, só reportado abaixo.
+          failed=0
+          IFS=', ' read -ra chats <<<"$CHAT_IDS"
+          if [ ${#chats[@]} -eq 0 ] || [ -z "$BOT_TOKEN" ]; then
+            echo "::error::Secrets TELEGRAM_CHAT_ID/TELEGRAM_BOT_TOKEN não configurados"
+            exit 1
+          fi
+          for chat in "${chats[@]}"; do
+            if ! curl -sS --retry 5 --retry-delay 5 --retry-all-errors \
+                --connect-timeout 10 --max-time 30 -o response.json \
+                "https://api.telegram.org/bot$BOT_TOKEN/sendMessage" \
+                --data-urlencode "chat_id=$chat" \
+                --data-urlencode "text=$MESSAGE" \
+                -d parse_mode=HTML \
+                -d 'link_preview_options={"is_disabled":true}'; then
+              echo "::error::Sem conexão com o Telegram após várias tentativas"
+              failed=1
+            elif ! jq -e '.ok == true' response.json >/dev/null; then
+              echo "::error::Telegram recusou a mensagem: $(jq -r '.description // "resposta inválida"' response.json)"
+              failed=1
+            fi
+          done
+          exit $failed
