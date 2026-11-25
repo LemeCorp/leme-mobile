@@ -8,7 +8,7 @@ class GetRecentExpensesUseCase {
 
   GetRecentExpensesUseCase(this._repository);
 
-  Future<Either<String, List<Expense>>> execute({int? month, int? year, int limit = 5}) {
-    return _repository.getRecentExpenses(month: month, year: year, limit: limit);
+  Future<Either<String, List<Expense>>> execute({int? month, int? year}) {
+    return _repository.getRecentExpenses(month: month, year: year);
   }
 }

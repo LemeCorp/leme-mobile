@@ -29,16 +29,16 @@ class Expense extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        userId,
-        description,
-        value,
-        category,
-        paymentMethod,
-        cardId,
-        installments,
-        date,
-        createdAt,
-        updatedAt,
-      ];
+    id,
+    userId,
+    description,
+    value,
+    category,
+    paymentMethod,
+    cardId,
+    installments,
+    date,
+    createdAt,
+    updatedAt,
+  ];
 }

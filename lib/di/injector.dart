@@ -114,6 +114,23 @@ import 'package:finance_app_mobile/features/notifications/domain/repositories/no
 import 'package:finance_app_mobile/features/notifications/domain/usecases/notification_usecases.dart';
 import 'package:finance_app_mobile/features/notifications/presentation/controllers/notification_controller.dart';
 import 'package:finance_app_mobile/features/home/domain/controllers/notification_badge_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_remote_datasource.dart';
+import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_repository_impl.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/repositories/open_finance_repository.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/usecases/open_finance_usecases.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/usecases/get_open_finance_statement_usecase.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/usecases/sync_open_finance_expenses_usecase.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_statement_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_auto_sync.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_sync_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_accounts_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_login_controller.dart';
+import 'package:finance_app_mobile/features/push_notifications/data/datasources/device_remote_datasource.dart';
+import 'package:finance_app_mobile/features/push_notifications/data/datasources/push_messaging_datasource.dart';
+import 'package:finance_app_mobile/features/push_notifications/data/repositories/device_repository_impl.dart';
+import 'package:finance_app_mobile/features/push_notifications/domain/repositories/device_repository.dart';
+import 'package:finance_app_mobile/features/push_notifications/domain/usecases/device_usecases.dart';
+import 'package:finance_app_mobile/features/push_notifications/presentation/controllers/push_notifications_controller.dart';
 
 final injector = GetIt.instance;
 
@@ -790,6 +807,148 @@ Future<void> initializeDependencies() async {
     injector.registerLazySingleton<NotificationBadgeController>(
       () => NotificationBadgeController(
         injector<CountUnreadNotificationsUseCase>(),
+      ),
+    );
+  }
+
+  // Open Finance: tudo pela API do Leme, que fala com o Pluggy.
+  if (!injector.isRegistered<OpenFinanceRemoteDataSource>()) {
+    injector.registerLazySingleton<OpenFinanceRemoteDataSource>(
+      () => OpenFinanceRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceRepository>()) {
+    injector.registerLazySingleton<OpenFinanceRepository>(
+      () => OpenFinanceRepositoryImpl(injector<OpenFinanceRemoteDataSource>()),
+    );
+  }
+  if (!injector.isRegistered<AuthenticateOpenFinanceUseCase>()) {
+    injector.registerLazySingleton<AuthenticateOpenFinanceUseCase>(
+      () => AuthenticateOpenFinanceUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<RestoreOpenFinanceSessionUseCase>()) {
+    injector.registerLazySingleton<RestoreOpenFinanceSessionUseCase>(
+      () => RestoreOpenFinanceSessionUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<GetLinkedBanksUseCase>()) {
+    injector.registerLazySingleton<GetLinkedBanksUseCase>(
+      () => GetLinkedBanksUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<LinkOpenFinanceItemUseCase>()) {
+    injector.registerLazySingleton<LinkOpenFinanceItemUseCase>(
+      () => LinkOpenFinanceItemUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<UnlinkOpenFinanceItemUseCase>()) {
+    injector.registerLazySingleton<UnlinkOpenFinanceItemUseCase>(
+      () => UnlinkOpenFinanceItemUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<GetOpenFinanceSyncSettingsUseCase>()) {
+    injector.registerLazySingleton<GetOpenFinanceSyncSettingsUseCase>(
+      () =>
+          GetOpenFinanceSyncSettingsUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SetOpenFinanceSyncEnabledUseCase>()) {
+    injector.registerLazySingleton<SetOpenFinanceSyncEnabledUseCase>(
+      () => SetOpenFinanceSyncEnabledUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SyncOpenFinanceExpensesUseCase>()) {
+    injector.registerLazySingleton<SyncOpenFinanceExpensesUseCase>(
+      () => SyncOpenFinanceExpensesUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<GetOpenFinanceStatementUseCase>()) {
+    injector.registerLazySingleton<GetOpenFinanceStatementUseCase>(
+      () => GetOpenFinanceStatementUseCase(injector<OpenFinanceRepository>()),
+    );
+  }
+  // Singleton: guarda quando rodou para não sincronizar a cada volta à Home.
+  if (!injector.isRegistered<OpenFinanceAutoSync>()) {
+    injector.registerLazySingleton<OpenFinanceAutoSync>(
+      () => OpenFinanceAutoSync(injector<SyncOpenFinanceExpensesUseCase>()),
+    );
+  }
+  // Factory: cada tela cria e descarta o seu controller.
+  if (!injector.isRegistered<OpenFinanceStatementController>()) {
+    injector.registerFactory<OpenFinanceStatementController>(
+      () => OpenFinanceStatementController(
+        injector<GetOpenFinanceStatementUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceSyncController>()) {
+    injector.registerFactory<OpenFinanceSyncController>(
+      () => OpenFinanceSyncController(
+        injector<GetOpenFinanceSyncSettingsUseCase>(),
+        injector<SetOpenFinanceSyncEnabledUseCase>(),
+        injector<SyncOpenFinanceExpensesUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceLoginController>()) {
+    injector.registerFactory<OpenFinanceLoginController>(
+      () => OpenFinanceLoginController(
+        injector<AuthenticateOpenFinanceUseCase>(),
+        injector<RestoreOpenFinanceSessionUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceAccountsController>()) {
+    injector.registerFactory<OpenFinanceAccountsController>(
+      () => OpenFinanceAccountsController(
+        injector<GetLinkedBanksUseCase>(),
+        injector<LinkOpenFinanceItemUseCase>(),
+        injector<UnlinkOpenFinanceItemUseCase>(),
+      ),
+    );
+  }
+
+  // Push (Firebase Cloud Messaging): a API avisa dos gastos novos do Open
+  // Finance. Sem o Firebase no .env, fica desligado.
+  if (!injector.isRegistered<PushMessagingDataSource>()) {
+    injector.registerLazySingleton<PushMessagingDataSource>(
+      FirebasePushMessagingDataSource.new,
+    );
+  }
+  if (!injector.isRegistered<DeviceRemoteDataSource>()) {
+    injector.registerLazySingleton<DeviceRemoteDataSource>(
+      () => DeviceRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<DeviceRepository>()) {
+    injector.registerLazySingleton<DeviceRepository>(
+      () => DeviceRepositoryImpl(injector<DeviceRemoteDataSource>()),
+    );
+  }
+  if (!injector.isRegistered<RegisterDeviceUseCase>()) {
+    injector.registerLazySingleton<RegisterDeviceUseCase>(
+      () => RegisterDeviceUseCase(injector<DeviceRepository>()),
+    );
+  }
+  if (!injector.isRegistered<UnregisterDeviceUseCase>()) {
+    injector.registerLazySingleton<UnregisterDeviceUseCase>(
+      () => UnregisterDeviceUseCase(injector<DeviceRepository>()),
+    );
+  }
+  // Singleton: guarda o token do aparelho e as mensagens com o app aberto.
+  if (!injector.isRegistered<PushNotificationsController>()) {
+    injector.registerLazySingleton<PushNotificationsController>(
+      () => PushNotificationsController(
+        injector<PushMessagingDataSource>(),
+        injector<RegisterDeviceUseCase>(),
+        injector<UnregisterDeviceUseCase>(),
       ),
     );
   }
