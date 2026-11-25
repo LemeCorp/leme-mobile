@@ -11,6 +11,12 @@ class Expense extends Equatable {
   final int? installments;
   final String type;
 
+  /// `MANUAL` ou `OPEN_FINANCE` (veio da sincronização de uma conta).
+  final String source;
+
+  /// Categoria do Pluggy, nas despesas do Open Finance.
+  final String? externalCategory;
+
   const Expense({
     required this.id,
     required this.description,
@@ -21,9 +27,13 @@ class Expense extends Equatable {
     this.cardId,
     this.installments,
     this.type = 'EXPENSE',
+    this.source = 'MANUAL',
+    this.externalCategory,
   });
 
   bool get isLoanInstallment => type == 'LOAN_INSTALLMENT';
+
+  bool get isFromOpenFinance => source == 'OPEN_FINANCE';
 
   @override
   List<Object?> get props => [
@@ -36,5 +46,7 @@ class Expense extends Equatable {
         cardId,
         installments,
         type,
+        source,
+        externalCategory,
       ];
 }

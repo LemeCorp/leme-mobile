@@ -3,10 +3,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
+import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../plans/presentation/widgets/plan_lock_pill.dart';
+import '../../../push_notifications/presentation/controllers/push_notifications_controller.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -65,6 +67,8 @@ class _SettingsPageState extends State<SettingsPage> {
       destructive: true,
     );
     if (!confirmed) return;
+    // Antes de apagar o login: a API para de mandar push para este aparelho.
+    await injector<PushNotificationsController>().stop();
     await _storage.deleteAll();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
@@ -139,6 +143,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: 'Planejamento financeiro',
                     subtitle: 'Divida seu valor livre por categoria',
                     onTap: () => _open(AppRoutes.budget),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              const LemeGroupLabel('Conexões'),
+              LemeGroup(
+                children: [
+                  LemeListTile(
+                    icon: Icons.sync_alt_rounded,
+                    title: 'Open Finance',
+                    subtitle: 'Conecte suas contas e cartões',
+                    onTap: () => _open(AppRoutes.openFinance),
                   ),
                 ],
               ),

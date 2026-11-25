@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
@@ -10,10 +12,14 @@ import '../../../../routes/app_routes.dart';
 import '../../../cards/presentation/pages/cards_page.dart';
 import '../../../expenses/presentation/widgets/expense_form_sheet.dart';
 import '../../../fixed_expenses/presentation/pages/fixed_expenses_page.dart';
+import '../../../open_finance/presentation/controllers/open_finance_auto_sync.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
+import '../../../push_notifications/domain/entities/push_notice.dart';
+import '../../../push_notifications/presentation/controllers/push_notifications_controller.dart';
 import '../../../plans/presentation/controllers/plan_access_controller.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../reports/presentation/pages/reports_page.dart';
+import '../../domain/controllers/notification_badge_controller.dart';
 import '../../domain/entities/expense.dart';
 import '../controllers/home_controller.dart';
 import '../widgets/budget_hero_card.dart';
@@ -32,6 +38,9 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with RouteAware {
   final _controller = GetIt.instance<HomeController>();
   final _planAccess = GetIt.instance<PlanAccessController>();
+  final _openFinanceSync = GetIt.instance<OpenFinanceAutoSync>();
+  final _push = GetIt.instance<PushNotificationsController>();
+  StreamSubscription<PushNotice>? _pushNotices;
   int _selectedIndex = 0;
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
@@ -42,9 +51,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void initState() {
     super.initState();
     _controller.addListener(_onStateChanged);
+    _pushNotices = _push.notices.listen(_onPush);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _planAccess.load();
       _reload();
+      _syncOpenFinance();
+      _push.start();
     });
   }
 
@@ -58,6 +70,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void dispose() {
     routeObserver.unsubscribe(this);
     _controller.removeListener(_onStateChanged);
+    _pushNotices?.cancel();
     super.dispose();
   }
 
@@ -66,6 +79,37 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     _planAccess.load();
     _reload();
+    _syncOpenFinance();
+  }
+
+  /// Traz os gastos do mês das contas do Open Finance com a sincronização
+  /// ligada; se algum entrar, recarrega a lista.
+  Future<void> _syncOpenFinance() async {
+    final imported = await _openFinanceSync.run();
+    if (imported == 0 || !mounted) return;
+    await _reload();
+    if (!mounted) return;
+    showLemeSnackBar(
+      context,
+      imported == 1
+          ? '1 gasto do Open Finance entrou no mês'
+          : '$imported gastos do Open Finance entraram no mês',
+    );
+  }
+
+  /// Com o app aberto, o push de gastos novos do Open Finance (que a API já
+  /// cadastrou) recarrega a lista e o contador de notificações.
+  Future<void> _onPush(PushNotice notice) async {
+    if (!notice.isOpenFinanceExpenses || !mounted) return;
+    GetIt.instance<NotificationBadgeController>().loadUnreadCount();
+    await _reload();
+    if (!mounted) return;
+    showLemeSnackBar(
+      context,
+      notice.count == 1
+          ? '1 gasto do Open Finance entrou no mês'
+          : '${notice.count} gastos do Open Finance entraram no mês',
+    );
   }
 
   void _onStateChanged() {
@@ -274,6 +318,18 @@ class _HomePageState extends State<HomePage> with RouteAware {
                     : '${expenses.length} lançamentos · ${formatMoney(_sum(expenses))}',
                 style: AppTextStyles.caption,
               ),
+              if (_synced(expenses) case final synced when synced.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    synced.length == 1
+                        ? '1 sincronizado do Open Finance · '
+                              '${formatMoney(_sum(synced))}'
+                        : '${synced.length} sincronizados do Open Finance · '
+                              '${formatMoney(_sum(synced))}',
+                    style: AppTextStyles.caption,
+                  ),
+                ),
               const SizedBox(height: 12),
               if (expenses.isEmpty)
                 LemeCard(
@@ -302,17 +358,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
   Widget _buildExpenseTile(Expense expense) {
     final isFixed = expense.id.startsWith('fixed_');
     final isEditable = !isFixed && !expense.isLoanInstallment;
+    // O formulário só aceita valor positivo; um crédito da fatura só sai.
+    final isCredit = expense.value < 0;
     return ExpenseTile(
       key: ValueKey(expense.id),
       expense: expense,
       isFixed: isFixed,
-      onEdit: isEditable ? () => _onEditExpense(expense) : null,
+      onEdit: isEditable && !isCredit ? () => _onEditExpense(expense) : null,
       onDelete: isEditable ? () => _onDeleteExpense(expense) : null,
     );
   }
 
   double _sum(List<Expense> expenses) =>
       expenses.fold<double>(0, (total, e) => total + e.value);
+
+  List<Expense> _synced(List<Expense> expenses) =>
+      expenses.where((e) => e.isFromOpenFinance).toList();
 
   List<Expense> get _filteredExpenses {
     var expenses = _controller.expenses;
