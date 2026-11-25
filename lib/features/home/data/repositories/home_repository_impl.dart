@@ -24,9 +24,9 @@ class HomeRepositoryImpl implements HomeRepository {
   }
 
   @override
-  Future<Either<String, List<Expense>>> getRecentExpenses({int? month, int? year, int limit = 5}) async {
+  Future<Either<String, List<Expense>>> getRecentExpenses({int? month, int? year}) async {
     try {
-      final models = await _remoteDataSource.getRecentExpenses(month: month, year: year, limit: limit);
+      final models = await _remoteDataSource.getRecentExpenses(month: month, year: year);
       return Right(models.map(_toExpenseEntity).toList());
     } catch (e) {
       return Left('Erro ao carregar gastos: $e');
@@ -103,6 +103,8 @@ class HomeRepositoryImpl implements HomeRepository {
       cardId: model.cardId,
       installments: model.installments,
       type: model.type,
+      source: model.source,
+      externalCategory: model.externalCategory,
     );
   }
 
