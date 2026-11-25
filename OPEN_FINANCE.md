@@ -69,8 +69,11 @@ conta e manda um push ("Novo gasto no Open Finance · IFOOD · R$ 42,90").
   `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_API_KEY_ANDROID`,
   `FIREBASE_APP_ID_ANDROID`, `FIREBASE_API_KEY_IOS`, `FIREBASE_APP_ID_IOS` e
   `FIREBASE_IOS_BUNDLE_ID`. Sem elas, o app funciona igual, só sem push.
-- No iOS: capability **Push Notifications** no Xcode e a chave de APNs no
-  Firebase.
+- O registro por FID precisa ser ligado no nativo, senão o `register()` falha:
+  `firebase_messaging_installation_id_enabled` no `AndroidManifest.xml` e
+  `FirebaseMessagingInstallationIdEnabled` no `Info.plist`.
+- No iOS: capability **Push Notifications** (`ios/Runner/Runner.entitlements`)
+  e a chave de APNs (.p8) no Firebase.
 
 ## Testes
 
