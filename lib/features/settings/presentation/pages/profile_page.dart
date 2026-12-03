@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/formatters/mask_input_formatter.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../auth/domain/usecases/update_profile_usecase.dart';
 
@@ -47,7 +48,9 @@ class _ProfilePageState extends State<ProfilePage> {
     _nameController.text = await _storage.read(key: 'user_name') ?? '';
     _lastNameController.text = await _storage.read(key: 'user_lastName') ?? '';
     _emailController.text = await _storage.read(key: 'user_email') ?? '';
-    _phoneController.text = await _storage.read(key: 'user_phone') ?? '';
+    _phoneController.text = MaskInputFormatter.phone.apply(
+      await _storage.read(key: 'user_phone') ?? '',
+    );
     if (mounted) setState(() {});
   }
 
@@ -113,7 +116,7 @@ class _ProfilePageState extends State<ProfilePage> {
       name: _nameController.text.trim(),
       lastName: _lastNameController.text.trim(),
       email: _emailController.text.trim(),
-      phone: _phoneController.text.trim(),
+      phone: onlyDigits(_phoneController.text),
     );
 
     await result.fold(
@@ -201,9 +204,19 @@ class _ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: 18),
                         LemeTextField(
                           label: 'Celular',
+                          hint: '(11) 99999-9999',
                           controller: _phoneController,
                           prefixIcon: Icons.phone_outlined,
                           keyboardType: TextInputType.phone,
+                          inputFormatters: const [MaskInputFormatter.phone],
+                          autofillHints: const [AutofillHints.telephoneNumber],
+                          validator: (value) {
+                            final digits = onlyDigits(value ?? '');
+                            if (digits.isNotEmpty && digits.length < 10) {
+                              return 'Telefone inválido';
+                            }
+                            return null;
+                          },
                           textInputAction: TextInputAction.done,
                         ),
                       ],
