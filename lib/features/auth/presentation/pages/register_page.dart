@@ -69,20 +69,26 @@ class _RegisterPageState extends State<RegisterPage> {
   final _cpfController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _codeController = TextEditingController();
   final _registerController = GetIt.instance<RegisterController>();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   int _currentStep = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    _registerController.addListener(_onRegisterStateChanged);
-  }
+  static const _stepLabels = [
+    'Dados pessoais',
+    'Dados de acesso',
+    'Validação do e-mail',
+  ];
+  static const _lastStep = 2;
+
+  // Email para o qual o código digitado vale; trocar o email descarta o código.
+  String? _codeEmail;
 
   @override
   void dispose() {
-    _registerController.removeListener(_onRegisterStateChanged);
+    _registerController.dispose();
+    _codeController.dispose();
     _nameController.dispose();
     _lastNameController.dispose();
     _emailController.dispose();
@@ -93,62 +99,83 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _onRegisterStateChanged() {
-    if (!mounted) return;
-
-    if (_registerController.status == RegisterStatus.success) {
-      showLemeSnackBar(context, 'Conta criada. Entre para começar.');
-      Navigator.pushReplacementNamed(context, AppRoutes.login);
-    } else if (_registerController.status == RegisterStatus.error) {
-      showLemeSnackBar(
-        context,
-        _registerController.errorMessage ?? 'Erro ao criar conta',
-        error: true,
-      );
-    }
+  void _showError([String fallback = 'Erro ao criar conta']) {
+    showLemeSnackBar(
+      context,
+      _registerController.errorMessage ?? fallback,
+      error: true,
+    );
   }
 
   String _cleanCpf(String cpf) => cpf.replaceAll(RegExp(r'[^\d]'), '');
 
   String _cleanPhone(String phone) => phone.replaceAll(RegExp(r'[^\d]'), '');
 
+  // Só os campos da etapa atual estão montados, então o Form valida apenas eles.
+  bool get _currentStepValid => _formKey.currentState?.validate() ?? false;
+
   void _nextStep() {
-    final fields = [
-      [_nameController, _lastNameController, _cpfController, _phoneController],
-      [_emailController, _passwordController, _confirmPasswordController],
-    ][_currentStep];
-
-    final valid = fields.every((c) {
-      final value = c.text;
-      if (c == _cpfController) return _cleanCpf(value).length == 11;
-      if (c == _phoneController) return _cleanPhone(value).length >= 10;
-      if (c == _confirmPasswordController) return value == _passwordController.text;
-      if (c == _passwordController) return value.length >= 6;
-      if (c == _emailController) return value.contains('@');
-      return value.trim().isNotEmpty;
-    });
-
-    if (!valid) {
-      _formKey.currentState?.validate();
-      return;
-    }
-
-    setState(() => _currentStep = 1);
+    if (!_currentStepValid) return;
+    setState(() => _currentStep++);
   }
 
-  void _previousStep() => setState(() => _currentStep = 0);
+  void _previousStep() => setState(() => _currentStep--);
 
+  /// Etapa de acesso -> validação: o código é enviado antes de avançar.
+  Future<void> _onSendCode() async {
+    if (_registerController.isLoading || !_currentStepValid) return;
+
+    final email = _emailController.text.trim();
+    final sent = await _registerController.sendEmailCode(email);
+    if (!mounted) return;
+    if (!sent) return _showError('Não foi possível enviar o código.');
+
+    final normalized = email.toLowerCase();
+    if (_codeEmail != normalized) _codeController.clear();
+    _codeEmail = normalized;
+    setState(() => _currentStep = _lastStep);
+  }
+
+  Future<void> _onResendCode() async {
+    final sent = await _registerController.resendEmailCode(
+      _emailController.text.trim(),
+    );
+    if (!mounted) return;
+    if (!sent) return _showError('Não foi possível enviar o código.');
+
+    _codeController.clear();
+    showLemeSnackBar(context, 'Enviamos um novo código para o seu e-mail.');
+  }
+
+  /// Valida o código (se o email ainda não foi validado) e cria a conta.
   Future<void> _onRegister() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_registerController.isLoading) return;
 
-    await _registerController.register(
+    final email = _emailController.text.trim();
+    if (!_registerController.isEmailVerified(email)) {
+      if (!_currentStepValid) return;
+
+      final verified = await _registerController.verifyEmailCode(
+        email: email,
+        code: _codeController.text,
+      );
+      if (!mounted) return;
+      if (!verified) return _showError('Não foi possível validar o código.');
+    }
+
+    final created = await _registerController.register(
       name: _nameController.text.trim(),
       lastName: _lastNameController.text.trim(),
-      email: _emailController.text.trim(),
+      email: email,
       phone: _cleanPhone(_phoneController.text),
       cpf: _cleanCpf(_cpfController.text),
       password: _passwordController.text,
     );
+    if (!mounted) return;
+    if (!created) return _showError();
+
+    showLemeSnackBar(context, 'Conta criada. Entre para começar.');
+    Navigator.pushReplacementNamed(context, AppRoutes.login);
   }
 
   @override
@@ -188,11 +215,12 @@ class _RegisterPageState extends State<RegisterPage> {
                       const SizedBox(height: 28),
                       if (_currentStep == 0) _buildPersonalStep(),
                       if (_currentStep == 1) _buildAccessStep(),
+                      if (_currentStep == _lastStep) _buildVerificationStep(),
                       const SizedBox(height: 28),
                       if (_currentStep == 0)
                         LemePrimaryButton(label: 'Continuar', onPressed: _nextStep)
                       else
-                        _buildRegisterButtons(),
+                        _buildStepButtons(),
                       const SizedBox(height: 24),
                       const Spacer(),
                       _buildLoginLink(),
@@ -208,9 +236,11 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Widget _buildHeader() {
-    final subtitle = _currentStep == 0
-        ? 'Leva menos de um minuto. Comece pelos seus dados.'
-        : 'Agora, defina como você vai entrar.';
+    final subtitle = switch (_currentStep) {
+      0 => 'Leva menos de um minuto. Comece pelos seus dados.',
+      1 => 'Agora, defina como você vai entrar.',
+      _ => 'Falta pouco. Confirme que o e-mail é seu.',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -234,16 +264,16 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Widget _buildStepIndicator() {
-    final label = _currentStep == 0 ? 'Dados pessoais' : 'Dados de acesso';
+    final label = _stepLabels[_currentStep];
     return Semantics(
-      label: 'Etapa ${_currentStep + 1} de 2, $label',
+      label: 'Etapa ${_currentStep + 1} de ${_stepLabels.length}, $label',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              for (var i = 0; i < 2; i++) ...[
+              for (var i = 0; i < _stepLabels.length; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
                   child: AnimatedContainer(
@@ -262,7 +292,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Etapa ${_currentStep + 1} de 2 · $label',
+            'Etapa ${_currentStep + 1} de ${_stepLabels.length} · $label',
             style: AppTextStyles.label,
           ),
         ],
@@ -401,7 +431,7 @@ class _RegisterPageState extends State<RegisterPage> {
           prefixIcon: Icons.lock_outline_rounded,
           obscureText: _obscureConfirmPassword,
           textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _onRegister(),
+          onSubmitted: (_) => _onSendCode(),
           suffix: _visibilityToggle(
             obscured: _obscureConfirmPassword,
             onTap: () => setState(
@@ -418,17 +448,108 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Widget _buildRegisterButtons() {
+  Widget _buildVerificationStep() {
     return ListenableBuilder(
       listenable: _registerController,
       builder: (context, _) {
-        final isLoading = _registerController.status == RegisterStatus.loading;
+        final email = _emailController.text.trim();
+        final verified = _registerController.isEmailVerified(email);
+        final secondsLeft = _registerController.resendSecondsLeft;
+
+        if (verified) {
+          return Row(
+            children: [
+              const Icon(
+                Icons.verified_outlined,
+                size: 20,
+                color: AppColors.lataoClaro,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'E-mail confirmado: $email',
+                  style: AppTextStyles.body,
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enviamos um código de 6 dígitos para $email. '
+              'Ele vale por ${RegisterController.codeValidity.inMinutes} minutos.',
+              style: AppTextStyles.body,
+            ),
+            const SizedBox(height: 18),
+            LemeTextField(
+              label: 'Código',
+              hint: '000000',
+              controller: _codeController,
+              prefixIcon: Icons.pin_outlined,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              autofocus: true,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: (value) {
+                if (value.length == 6) _onRegister();
+              },
+              onSubmitted: (_) => _onRegister(),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Digite o código recebido';
+                }
+                if (value.length != 6) return 'O código tem 6 dígitos';
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    secondsLeft > 0
+                        ? 'Reenviar em 0:${secondsLeft.toString().padLeft(2, '0')}'
+                        : 'Não recebeu o código?',
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.cinza,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _registerController.canResend ? _onResendCode : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.lataoClaro,
+                    minimumSize: const Size(0, 44),
+                  ),
+                  child: const Text('Reenviar código'),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildStepButtons() {
+    final isCodeStep = _currentStep == _lastStep;
+    return ListenableBuilder(
+      listenable: _registerController,
+      builder: (context, _) {
+        final isLoading = _registerController.isLoading;
         return Column(
           children: [
             LemePrimaryButton(
-              label: 'Criar conta',
+              label: isCodeStep ? 'Criar conta' : 'Continuar',
               loading: isLoading,
-              onPressed: _onRegister,
+              onPressed: isCodeStep ? _onRegister : _onSendCode,
             ),
             const SizedBox(height: 12),
             LemeSecondaryButton(

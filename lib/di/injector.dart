@@ -11,6 +11,8 @@ import 'package:finance_app_mobile/features/auth/domain/usecases/check_auth_usec
 import 'package:finance_app_mobile/features/auth/domain/usecases/forgot_password_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/login_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/register_usecase.dart';
+import 'package:finance_app_mobile/features/auth/domain/usecases/send_email_verification_code_usecase.dart';
+import 'package:finance_app_mobile/features/auth/domain/usecases/verify_email_code_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/reset_password_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/verify_reset_code_usecase.dart';
@@ -168,6 +170,16 @@ Future<void> initializeDependencies() async {
       () => RegisterUseCase(injector<AuthRepository>()),
     );
   }
+  if (!injector.isRegistered<SendEmailVerificationCodeUseCase>()) {
+    injector.registerLazySingleton<SendEmailVerificationCodeUseCase>(
+      () => SendEmailVerificationCodeUseCase(injector<AuthRepository>()),
+    );
+  }
+  if (!injector.isRegistered<VerifyEmailCodeUseCase>()) {
+    injector.registerLazySingleton<VerifyEmailCodeUseCase>(
+      () => VerifyEmailCodeUseCase(injector<AuthRepository>()),
+    );
+  }
   if (!injector.isRegistered<CheckAuthUseCase>()) {
     injector.registerLazySingleton<CheckAuthUseCase>(
       () => CheckAuthUseCase(injector<FlutterSecureStorage>()),
@@ -214,8 +226,14 @@ Future<void> initializeDependencies() async {
     );
   }
   if (!injector.isRegistered<RegisterController>()) {
-    injector.registerLazySingleton<RegisterController>(
-      () => RegisterController(injector<RegisterUseCase>()),
+    // Factory: o controller guarda o código/token do cadastro e um timer; cada
+    // abertura da tela começa do zero.
+    injector.registerFactory<RegisterController>(
+      () => RegisterController(
+        injector<RegisterUseCase>(),
+        injector<SendEmailVerificationCodeUseCase>(),
+        injector<VerifyEmailCodeUseCase>(),
+      ),
     );
   }
 
