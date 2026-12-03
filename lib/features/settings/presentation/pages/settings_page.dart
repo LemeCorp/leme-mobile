@@ -5,10 +5,13 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../auth/domain/services/auth_session_store.dart';
+import '../../../auth/domain/usecases/biometric_login_usecases.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../plans/presentation/widgets/plan_lock_pill.dart';
 import '../../../push_notifications/presentation/controllers/push_notifications_controller.dart';
+import '../widgets/biometric_password_sheet.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -20,6 +23,8 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _storage = const FlutterSecureStorage();
   bool _notificationsEnabled = true;
+  bool _biometricEnabled = false;
+  bool _biometricBusy = false;
   String _name = '';
   String _lastName = '';
   String _email = '';
@@ -34,8 +39,10 @@ class _SettingsPageState extends State<SettingsPage> {
     final name = await _storage.read(key: 'user_name') ?? '';
     final lastName = await _storage.read(key: 'user_lastName') ?? '';
     final email = await _storage.read(key: 'user_email') ?? '';
+    final biometric = await AuthSessionStore(_storage).isBiometricEnabled();
     if (!mounted) return;
     setState(() {
+      _biometricEnabled = biometric;
       _name = name;
       _lastName = lastName;
       _email = email;
@@ -56,6 +63,34 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!await ensurePlanAccess(context, PlanGate.patrimony)) return;
     if (!mounted) return;
     await _open(AppRoutes.patrimony);
+  }
+
+  Future<void> _toggleBiometric(bool enable) async {
+    if (_biometricBusy) return;
+
+    if (!enable) {
+      await injector<DisableBiometricLoginUseCase>().execute();
+      if (mounted) setState(() => _biometricEnabled = false);
+      return;
+    }
+
+    final password = await showBiometricPasswordSheet(context);
+    if (password == null || !mounted) return;
+
+    setState(() => _biometricBusy = true);
+    final result = await injector<EnableBiometricLoginUseCase>().execute(
+      password: password,
+    );
+    if (!mounted) return;
+    setState(() => _biometricBusy = false);
+
+    result.fold(
+      (error) => showLemeSnackBar(context, error, error: true),
+      (_) {
+        setState(() => _biometricEnabled = true);
+        showLemeSnackBar(context, 'Entrada com biometria ativada');
+      },
+    );
   }
 
   Future<void> _confirmLogout() async {
@@ -184,6 +219,14 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: 'Vencimentos e resumo semanal',
                     value: _notificationsEnabled,
                     onChanged: (value) => setState(() => _notificationsEnabled = value),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                  ),
+                  LemeSwitchRow(
+                    icon: Icons.fingerprint_rounded,
+                    title: 'Entrar com biometria',
+                    subtitle: 'Ao abrir o app, confirme com a biometria do aparelho',
+                    value: _biometricEnabled,
+                    onChanged: _biometricBusy ? null : _toggleBiometric,
                     padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
                   ),
                   const LemeListTile(

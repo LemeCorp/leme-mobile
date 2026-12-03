@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
+import '../../../auth/domain/services/auth_session_store.dart';
 import '../../../auth/domain/usecases/change_password_usecase.dart';
 
 class ChangePasswordPage extends StatefulWidget {
@@ -55,9 +56,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
     if (!mounted) return;
 
-    result.fold(
-      (error) => showLemeSnackBarOn(messenger, error, error: true),
-      (_) {
+    await result.fold(
+      (error) async => showLemeSnackBarOn(messenger, error, error: true),
+      (_) async {
+        // Mantém o login automático por biometria funcionando com a senha nova.
+        await AuthSessionStore(_storage).updateStoredPassword(_newController.text);
         showLemeSnackBarOn(messenger, 'Senha alterada');
         navigator.pop();
       },
