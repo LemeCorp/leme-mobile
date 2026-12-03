@@ -22,7 +22,6 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   final _authController = GetIt.instance<AuthController>();
   bool _obscurePassword = true;
-  bool _rememberMe = false;
 
   @override
   void initState() {
@@ -103,7 +102,7 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 18),
                     _buildPasswordField(),
                     const SizedBox(height: 18),
-                    _buildRememberRow(),
+                    _buildForgotPasswordRow(),
                     const SizedBox(height: 26),
                     _buildLoginButton(),
                     const SizedBox(height: 24),
@@ -267,76 +266,23 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildRememberRow() {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: InkWell(
-              onTap: () => setState(() => _rememberMe = !_rememberMe),
-              borderRadius: BorderRadius.circular(8),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: Checkbox(
-                        value: _rememberMe,
-                        onChanged: (value) =>
-                            setState(() => _rememberMe = value ?? false),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        side: const BorderSide(color: AppColors.marfim),
-                        fillColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? AppColors.lataoClaro
-                              : AppColors.marfim,
-                        ),
-                        checkColor: AppColors.background,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Flexible(
-                      child: Text(
-                        'Lembrar-me',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.textoSuave,
-                          fontSize: 15,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+  Widget _buildForgotPasswordRow() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: _onForgotPassword,
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.lataoClaro,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          minimumSize: const Size(0, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: const TextStyle(
+            fontSize: 15,
+            letterSpacing: 0,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(width: 12),
-          TextButton(
-            onPressed: _onForgotPassword,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.lataoClaro,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              minimumSize: const Size(0, 44),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(
-                fontSize: 15,
-                letterSpacing: 0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            child: const Text('Esqueci a senha'),
-          ),
-        ],
+        ),
+        child: const Text('Esqueci a senha'),
       ),
     );
   }

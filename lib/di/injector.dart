@@ -3,6 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
 import 'package:finance_app_mobile/core/network/dio_client.dart';
+import 'package:finance_app_mobile/core/security/biometric_service.dart';
+import 'package:finance_app_mobile/features/auth/domain/usecases/biometric_login_usecases.dart';
+import 'package:finance_app_mobile/features/auth/domain/usecases/resolve_startup_route_usecase.dart';
 import 'package:finance_app_mobile/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:finance_app_mobile/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:finance_app_mobile/features/auth/domain/repositories/auth_repository.dart';
@@ -183,6 +186,35 @@ Future<void> initializeDependencies() async {
   if (!injector.isRegistered<CheckAuthUseCase>()) {
     injector.registerLazySingleton<CheckAuthUseCase>(
       () => CheckAuthUseCase(injector<FlutterSecureStorage>()),
+    );
+  }
+  if (!injector.isRegistered<BiometricService>()) {
+    injector.registerLazySingleton<BiometricService>(
+      LocalAuthBiometricService.new,
+    );
+  }
+  if (!injector.isRegistered<ResolveStartupRouteUseCase>()) {
+    injector.registerLazySingleton<ResolveStartupRouteUseCase>(
+      () => ResolveStartupRouteUseCase(
+        injector<FlutterSecureStorage>(),
+        injector<CheckAuthUseCase>(),
+        injector<BiometricService>(),
+        injector<LoginUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<EnableBiometricLoginUseCase>()) {
+    injector.registerLazySingleton<EnableBiometricLoginUseCase>(
+      () => EnableBiometricLoginUseCase(
+        injector<FlutterSecureStorage>(),
+        injector<BiometricService>(),
+        injector<LoginUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<DisableBiometricLoginUseCase>()) {
+    injector.registerLazySingleton<DisableBiometricLoginUseCase>(
+      () => DisableBiometricLoginUseCase(injector<FlutterSecureStorage>()),
     );
   }
   if (!injector.isRegistered<UpdateProfileUseCase>()) {
