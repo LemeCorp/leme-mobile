@@ -33,13 +33,14 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<String, User>> register({
+  Future<Either<ApiFailure, User>> register({
     required String name,
     required String lastName,
     required String email,
     required String phone,
     required String cpf,
     required String password,
+    required String verificationToken,
   }) async {
     try {
       final response = await _remoteDataSource.register(
@@ -49,15 +50,39 @@ class AuthRepositoryImpl implements AuthRepository {
         phone: phone,
         cpf: cpf,
         password: password,
+        verificationToken: verificationToken,
       );
       return Right(response.toEntity());
     } catch (e) {
+      return Left(ApiFailure.from(e, fallback: 'Erro ao criar conta'));
+    }
+  }
 
-      if(e is DioExceptionCustom){
-        return Left(e.message);
-      }
+  @override
+  Future<Either<ApiFailure, Unit>> sendEmailVerificationCode({
+    required String email,
+  }) async {
+    try {
+      await _remoteDataSource.sendEmailVerificationCode(email: email);
+      return const Right(unit);
+    } catch (e) {
+      return Left(ApiFailure.from(e, fallback: 'Não foi possível enviar o código.'));
+    }
+  }
 
-      return Left('Erro ao criar conta');
+  @override
+  Future<Either<ApiFailure, String>> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      final verificationToken = await _remoteDataSource.verifyEmailCode(
+        email: email,
+        code: code,
+      );
+      return Right(verificationToken);
+    } catch (e) {
+      return Left(ApiFailure.from(e, fallback: 'Não foi possível validar o código.'));
     }
   }
 
