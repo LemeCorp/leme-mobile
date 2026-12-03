@@ -5,7 +5,11 @@ import '../../../../core/formatters/currency_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../shared/widgets/index.dart';
+import '../../../cards/domain/entities/card.dart';
+import '../../../cards/domain/usecases/get_cards_usecase.dart';
 import '../../presentation/controllers/finance_config_controller.dart';
+import '../closing_day_advice.dart';
+import '../widgets/closing_day_advice.dart';
 import '../widgets/monthly_income_bottom_sheet.dart';
 
 class FinanceConfigPage extends StatefulWidget {
@@ -41,6 +45,9 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
   int _currentPage = 0;
   bool _initialLoaded = false;
 
+  // Para avisar quando o Fechamento não bate com o do cartão
+  List<CreditCard> _cards = const [];
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +67,21 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
 
     _controller.addListener(_onStateChanged);
     _controller.loadConfig();
+    _loadCards();
+  }
+
+  // O aviso é um extra: sem os cartões (ou com erro ao buscá-los), a tela
+  // funciona igual, só sem ele.
+  Future<void> _loadCards() async {
+    final getIt = GetIt.instance;
+    if (!getIt.isRegistered<GetCardsUseCase>()) return;
+    try {
+      final result = await getIt<GetCardsUseCase>().execute();
+      result.fold((_) {}, (cards) {
+        if (!mounted) return;
+        setState(() => _cards = cards);
+      });
+    } catch (_) {}
   }
 
   @override
@@ -383,9 +405,31 @@ class _FinanceConfigPageState extends State<FinanceConfigPage> {
                 ),
               ],
             ),
+            _buildClosingDayAdvice(),
           ],
         ),
       ),
+    );
+  }
+
+  /// Avisa quando o Fechamento digitado não bate com o dos cartões e sugere o
+  /// deles. Acompanha o campo enquanto o usuário digita.
+  Widget _buildClosingDayAdvice() {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _postpaidClosingDayController,
+      builder: (context, value, _) {
+        final entered = int.tryParse(value.text);
+        final cardDays = mismatchedClosingDays(entered, _cards);
+        if (cardDays == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: ClosingDayAdvice(
+            cardDays: cardDays,
+            entered: entered,
+            onUse: (day) => _postpaidClosingDayController.text = '$day',
+          ),
+        );
+      },
     );
   }
 
