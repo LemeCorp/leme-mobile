@@ -60,7 +60,6 @@ void main() {
       'Senha',
       'voce@email.com',
       'Sua senha',
-      'Lembrar-me',
       'Esqueci a senha',
       'Entrar',
       'Ainda não tem conta? ',
