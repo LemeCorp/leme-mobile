@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../../../routes/app_routes.dart';
-import '../../domain/usecases/check_auth_usecase.dart';
+import '../../domain/usecases/resolve_startup_route_usecase.dart';
 import '../widgets/splash_emblem.dart';
 
 class SplashPage extends StatefulWidget {
@@ -24,12 +24,12 @@ class _SplashPageState extends State<SplashPage> {
 
     if (!mounted) return;
 
-    final checkAuth = GetIt.instance<CheckAuthUseCase>();
-    final isAuthenticated = await checkAuth.execute();
+    final destination =
+        await GetIt.instance<ResolveStartupRouteUseCase>().execute();
 
     if (!mounted) return;
 
-    if (isAuthenticated) {
+    if (destination == StartupDestination.home) {
       Navigator.pushReplacementNamed(context, AppRoutes.home);
     } else {
       Navigator.pushReplacementNamed(context, AppRoutes.login);

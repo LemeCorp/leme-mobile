@@ -24,6 +24,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>O Leme usa o Face ID para confirmar que é você ao abrir o app.</string>
 	<key>FirebaseMessagingInstallationIdEnabled</key>
 	<true/>
 	<key>UIBackgroundModes</key>
