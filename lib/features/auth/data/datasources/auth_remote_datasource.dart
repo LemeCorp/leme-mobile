@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:finance_app_mobile/core/error/dio_exception_custom.dart';
 
 import '../models/login_response_model.dart';
 import '../models/user_model.dart';
@@ -28,26 +27,36 @@ class AuthRemoteDataSource {
     required String phone,
     required String cpf,
     required String password,
+    required String verificationToken,
   }) async {
-
-    try{
     final response = await _dio.post('/users', data: {
       'name': name,
       'lastName': lastName,
-      'email': email,
+      'email': email.toLowerCase(),
       'phone': phone,
       'cpf': cpf,
       'password': password,
+      'verificationToken': verificationToken,
     });
 
     return UserModel.fromJson(response.data as Map<String, dynamic>);
-    } catch (e) {
-      if(e is DioException){
-        throw DioExceptionCustom.fromJson(e);
-      }
-      rethrow;
-    }
+  }
 
+  Future<void> sendEmailVerificationCode({required String email}) async {
+    await _dio.post('/auth/email-verification/send-code', data: {
+      'email': email.toLowerCase(),
+    });
+  }
+
+  Future<String> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    final response = await _dio.post('/auth/email-verification/verify', data: {
+      'email': email.toLowerCase(),
+      'code': code,
+    });
+    return (response.data as Map<String, dynamic>)['verificationToken'] as String;
   }
 
   Future<UserModel> updateUser({
