@@ -3,6 +3,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
 import 'package:finance_app_mobile/core/network/dio_client.dart';
+import 'package:finance_app_mobile/features/account_deletion/data/datasources/account_deletion_remote_datasource.dart';
+import 'package:finance_app_mobile/features/account_deletion/data/repositories/account_deletion_repository_impl.dart';
+import 'package:finance_app_mobile/features/account_deletion/domain/repositories/account_deletion_repository.dart';
+import 'package:finance_app_mobile/features/account_deletion/domain/usecases/generate_account_deletion_token_usecase.dart';
+import 'package:finance_app_mobile/features/account_deletion/presentation/controllers/account_deletion_controller.dart';
 import 'package:finance_app_mobile/core/security/biometric_service.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/biometric_login_usecases.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/resolve_startup_route_usecase.dart';
@@ -999,6 +1004,36 @@ Future<void> initializeDependencies() async {
         injector<PushMessagingDataSource>(),
         injector<RegisterDeviceUseCase>(),
         injector<UnregisterDeviceUseCase>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<AccountDeletionRemoteDataSource>()) {
+    injector.registerLazySingleton<AccountDeletionRemoteDataSource>(
+      () => AccountDeletionRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<AccountDeletionRepository>()) {
+    injector.registerLazySingleton<AccountDeletionRepository>(
+      () => AccountDeletionRepositoryImpl(
+        injector<AccountDeletionRemoteDataSource>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<GenerateAccountDeletionTokenUseCase>()) {
+    injector.registerLazySingleton<GenerateAccountDeletionTokenUseCase>(
+      () => GenerateAccountDeletionTokenUseCase(
+        injector<AccountDeletionRepository>(),
+      ),
+    );
+  }
+  // Factory: o token só existe enquanto a tela está aberta.
+  if (!injector.isRegistered<AccountDeletionController>()) {
+    injector.registerFactory<AccountDeletionController>(
+      () => AccountDeletionController(
+        injector<GenerateAccountDeletionTokenUseCase>(),
       ),
     );
   }

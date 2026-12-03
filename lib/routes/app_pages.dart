@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/account_deletion/presentation/pages/delete_account_page.dart';
 import '../features/auth/presentation/pages/forgot_password_page.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/register_page.dart';
@@ -52,6 +53,7 @@ class AppPages {
         AppRoutes.financeConfig: (_) => const FinanceConfigPage(),
         AppRoutes.profile: (_) => const ProfilePage(),
         AppRoutes.changePassword: (_) => const ChangePasswordPage(),
+        AppRoutes.deleteAccount: (_) => const DeleteAccountPage(),
         AppRoutes.patrimony: (_) => const PatrimonyPage(),
         AppRoutes.loans: (_) => const LoansPage(),
         AppRoutes.budget: (_) => const BudgetPage(),
