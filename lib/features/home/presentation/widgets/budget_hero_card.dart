@@ -33,6 +33,28 @@ class _BudgetHeroCardState extends State<BudgetHeroCard> {
     }
   }
 
+  /// Texto do balão do selo. Segue a regra da API: vermelho quando o
+  /// comprometido chega à renda; amarelo quando chega ao limite saudável
+  /// (renda menos a meta de economia).
+  String _statusHint(SalaryCycle cycle) {
+    final limit = formatMoney(cycle.healthyLimit);
+    final hasGoal = cycle.savingsGoalMonthly > 0;
+    switch (cycle.status) {
+      case SalaryCycleStatus.green:
+        return hasGoal
+            ? 'Seus gastos estão abaixo do limite saudável de $limit '
+                '(renda menos a meta de economia). Sua meta está garantida.'
+            : 'Seus gastos estão abaixo da sua renda do ciclo.';
+      case SalaryCycleStatus.yellow:
+        return 'Seus gastos passaram do limite saudável de $limit '
+            '(renda menos a meta de economia). A meta de economia de '
+            '${formatMoney(cycle.savingsGoalMonthly)} deste ciclo está em risco.';
+      case SalaryCycleStatus.red:
+        return 'Seus gastos já consumiram toda a renda do ciclo '
+            '(${formatMoney(cycle.monthlyIncome)}).';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cycle = widget.cycle;
@@ -121,7 +143,22 @@ class _BudgetHeroCardState extends State<BudgetHeroCard> {
                   style: const TextStyle(color: AppColors.cinza, fontSize: 13),
                 ),
               ),
-              LemePill(label: statusLabel, tone: statusTone, showDot: true),
+              // Toque no selo abre o balão com o significado do status.
+              Tooltip(
+                message: _statusHint(cycle),
+                triggerMode: TooltipTriggerMode.tap,
+                showDuration: const Duration(seconds: 6),
+                margin: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: LemePill(
+                  label: statusLabel,
+                  tone: statusTone,
+                  showDot: true,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),

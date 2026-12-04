@@ -1,5 +1,20 @@
 import 'package:equatable/equatable.dart';
 
+/// De onde o lançamento veio na lista do mês.
+enum ExpenseKind {
+  /// Despesa fixa projetada no mês.
+  fixed,
+
+  /// Parcela de empréstimo gerada pela API.
+  loan,
+
+  /// Sincronizada de uma conta do Open Finance.
+  openFinance,
+
+  /// Lançada à mão pelo usuário.
+  manual,
+}
+
 class Expense extends Equatable {
   final String id;
   final String description;
@@ -34,6 +49,17 @@ class Expense extends Equatable {
   bool get isLoanInstallment => type == 'LOAN_INSTALLMENT';
 
   bool get isFromOpenFinance => source == 'OPEN_FINANCE';
+
+  /// Despesas fixas entram na lista com o id prefixado (ver HomeController).
+  bool get isFixed => id.startsWith('fixed_');
+
+  /// Um só tipo por lançamento, na mesma prioridade da etiqueta da lista.
+  ExpenseKind get kind {
+    if (isFixed) return ExpenseKind.fixed;
+    if (isLoanInstallment) return ExpenseKind.loan;
+    if (isFromOpenFinance) return ExpenseKind.openFinance;
+    return ExpenseKind.manual;
+  }
 
   @override
   List<Object?> get props => [
