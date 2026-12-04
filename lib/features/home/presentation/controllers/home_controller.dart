@@ -10,6 +10,7 @@ import '../../domain/usecases/get_expense_by_id_usecase.dart';
 import '../../domain/usecases/delete_expense_usecase.dart';
 import '../../domain/usecases/update_expense_usecase.dart';
 import '../../domain/usecases/get_current_salary_cycle_usecase.dart';
+import '../../../auth/domain/usecases/sync_user_avatar_usecase.dart';
 import '../../../fixed_expenses/domain/usecases/get_fixed_expenses_usecase.dart';
 
 enum HomeStatus { initial, loading, success, error }
@@ -22,6 +23,7 @@ class HomeController extends ChangeNotifier {
   final DeleteExpenseUseCase _deleteExpenseUseCase;
   final UpdateExpenseUseCase _updateExpenseUseCase;
   final GetCurrentSalaryCycleUseCase _getCurrentSalaryCycleUseCase;
+  final SyncUserAvatarUseCase _syncUserAvatarUseCase;
   final FlutterSecureStorage _storage;
 
   HomeStatus _status = HomeStatus.initial;
@@ -29,6 +31,8 @@ class HomeController extends ChangeNotifier {
   SalaryCycle? _salaryCycle;
   List<Expense> _expenses = [];
   String? _userName;
+  String? _userAvatar;
+  Future<void>? _avatarSync;
   String? _errorMessage;
 
   HomeController(
@@ -39,6 +43,7 @@ class HomeController extends ChangeNotifier {
     this._deleteExpenseUseCase,
     this._updateExpenseUseCase,
     this._getCurrentSalaryCycleUseCase,
+    this._syncUserAvatarUseCase,
     this._storage,
   );
 
@@ -47,6 +52,9 @@ class HomeController extends ChangeNotifier {
   SalaryCycle? get salaryCycle => _salaryCycle;
   List<Expense> get expenses => _expenses;
   String? get userName => _userName;
+
+  /// Avatar escolhido no Perfil (`avatar:<id>`); nulo mostra a inicial.
+  String? get userAvatar => _userAvatar;
   String? get errorMessage => _errorMessage;
 
   Future<void> loadData({int? month, int? year}) async {
@@ -55,6 +63,7 @@ class HomeController extends ChangeNotifier {
     notifyListeners();
 
     _userName = await _storage.read(key: 'user_name');
+    _syncAvatar();
 
     final now = DateTime.now();
     final m = month ?? now.month;
@@ -98,6 +107,24 @@ class HomeController extends ChangeNotifier {
         );
       },
     );
+  }
+
+  /// Atualiza o avatar sem segurar o carregamento dos gastos: na primeira
+  /// vez da sessão ele vem da API.
+  void _syncAvatar() {
+    _avatarSync ??= _loadAvatar().whenComplete(() => _avatarSync = null);
+  }
+
+  Future<void> _loadAvatar() async {
+    try {
+      final avatar = await _syncUserAvatarUseCase.execute();
+      if (avatar == _userAvatar) return;
+      _userAvatar = avatar;
+      notifyListeners();
+    } catch (error) {
+      // Sem avatar a Home segue com a inicial do nome.
+      debugPrint('Não foi possível carregar o avatar: $error');
+    }
   }
 
   Future<Expense?> getExpenseById(String id) async {

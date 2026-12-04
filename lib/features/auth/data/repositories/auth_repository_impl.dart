@@ -95,6 +95,8 @@ class AuthRepositoryImpl implements AuthRepository {
     String? phone,
     String? currentPassword,
     String? password,
+    String? avatar,
+    bool clearAvatar = false,
   }) async {
     try {
       final response = await _remoteDataSource.updateUser(
@@ -105,10 +107,22 @@ class AuthRepositoryImpl implements AuthRepository {
         phone: phone,
         currentPassword: currentPassword,
         password: password,
+        avatar: avatar,
+        clearAvatar: clearAvatar,
       );
       return Right(response.toEntity());
     } catch (e) {
       return Left('Erro ao atualizar perfil: $e');
+    }
+  }
+
+  @override
+  Future<Either<String, User>> getUser(String id) async {
+    try {
+      final response = await _remoteDataSource.getUser(id);
+      return Right(response.toEntity());
+    } catch (e) {
+      return Left('Erro ao carregar o perfil: $e');
     }
   }
 

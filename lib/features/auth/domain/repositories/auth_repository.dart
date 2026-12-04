@@ -33,6 +33,7 @@ abstract class AuthRepository {
     required String code,
   });
 
+  /// [clearAvatar] apaga o avatar na API (volta para a inicial do nome).
   Future<Either<String, User>> updateUser({
     required String id,
     String? name,
@@ -41,7 +42,11 @@ abstract class AuthRepository {
     String? phone,
     String? currentPassword,
     String? password,
+    String? avatar,
+    bool clearAvatar = false,
   });
+
+  Future<Either<String, User>> getUser(String id);
 
   /// Verifica se o email existe e envia um código de 6 dígitos (válido por 1 min).
   Future<Either<ApiFailure, Unit>> forgotPassword({required String email});

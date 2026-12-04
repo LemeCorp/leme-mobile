@@ -245,6 +245,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     return HomeHeader(
       greeting: _getGreeting(),
       userName: _controller.userName ?? '',
+      userAvatar: _controller.userAvatar,
       onOpenSettings: _openSettings,
     );
   }
