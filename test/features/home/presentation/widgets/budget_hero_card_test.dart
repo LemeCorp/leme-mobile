@@ -87,6 +87,58 @@ void main() {
       expect(find.text('R\$\u00A01.700,00'), findsOneWidget);
     });
 
+    testWidgets('tocar em "Atenção" mostra o balão com o significado', (
+      tester,
+    ) async {
+      await _pump(tester, _buildCycle(status: SalaryCycleStatus.yellow));
+
+      expect(find.textContaining('limite saudável de'), findsNothing);
+
+      await tester.tap(find.text('Atenção'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Seus gastos passaram do limite saudável de R\$ 3.500,00 '
+          '(renda menos a meta de economia). A meta de economia de '
+          'R\$ 1.000,00 deste ciclo está em risco.',
+        ),
+        findsOneWidget,
+      );
+
+      // O balão some sozinho depois de alguns segundos.
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('limite saudável de'), findsNothing);
+    });
+
+    testWidgets('"Crítico" e "Saudável" também explicam o status', (
+      tester,
+    ) async {
+      await _pump(tester, _buildCycle(status: SalaryCycleStatus.red));
+      await tester.tap(find.text('Crítico'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Seus gastos já consumiram toda a renda do ciclo '
+          '(R\$ 5.000,00).',
+        ),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+
+      await _pump(tester, _buildCycle(status: SalaryCycleStatus.green));
+      await tester.tap(find.text('Saudável'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('abaixo do limite saudável de R\$ 3.500,00'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('uses singular when one day is left', (tester) async {
       await _pump(tester, _buildCycle(daysRemainingInCycle: 1));
 

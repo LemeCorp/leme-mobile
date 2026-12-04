@@ -3,12 +3,22 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/expense_options.dart';
 import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/widgets/leme/leme.dart';
+import '../../domain/entities/expense.dart';
+
+/// Opções do filtro "Tipo", com os mesmos nomes das etiquetas da lista.
+const expenseKindOptions = <(ExpenseKind, String, IconData)>[
+  (ExpenseKind.fixed, 'Fixas', Icons.receipt_long_outlined),
+  (ExpenseKind.loan, 'Empréstimos', Icons.account_balance_outlined),
+  (ExpenseKind.openFinance, 'Open Finance', Icons.sync_alt_rounded),
+  (ExpenseKind.manual, 'Avulsas', Icons.edit_note_rounded),
+];
 
 class FilterBottomSheet extends StatefulWidget {
   final int selectedMonth;
   final int selectedYear;
   final String? selectedCategory;
   final String? selectedPaymentMethod;
+  final ExpenseKind? selectedKind;
 
   const FilterBottomSheet({
     super.key,
@@ -16,6 +26,7 @@ class FilterBottomSheet extends StatefulWidget {
     required this.selectedYear,
     this.selectedCategory,
     this.selectedPaymentMethod,
+    this.selectedKind,
   });
 
   @override
@@ -27,6 +38,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   late int _year;
   String? _category;
   String? _paymentMethod;
+  ExpenseKind? _kind;
 
   @override
   void initState() {
@@ -35,6 +47,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     _year = widget.selectedYear;
     _category = widget.selectedCategory;
     _paymentMethod = widget.selectedPaymentMethod;
+    _kind = widget.selectedKind;
   }
 
   void _clearFilters() {
@@ -43,6 +56,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       _year = DateTime.now().year;
       _category = null;
       _paymentMethod = null;
+      _kind = null;
     });
   }
 
@@ -65,6 +79,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             year: _year,
             category: _category,
             paymentMethod: _paymentMethod,
+            kind: _kind,
           ),
         ),
       ),
@@ -91,6 +106,21 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   label: '$year',
                   selected: year == _year,
                   onTap: () => setState(() => _year = year),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          LemeChipGroup(
+            label: 'Tipo',
+            chips: [
+              for (final (kind, label, icon) in expenseKindOptions)
+                LemeChoiceChip(
+                  label: label,
+                  icon: icon,
+                  selected: kind == _kind,
+                  onTap: () => setState(() {
+                    _kind = _kind == kind ? null : kind;
+                  }),
                 ),
             ],
           ),
@@ -136,11 +166,13 @@ class FilterResult {
   final int year;
   final String? category;
   final String? paymentMethod;
+  final ExpenseKind? kind;
 
   const FilterResult({
     required this.month,
     required this.year,
     this.category,
     this.paymentMethod,
+    this.kind,
   });
 }

@@ -46,6 +46,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
   int _selectedYear = DateTime.now().year;
   String? _selectedCategory;
   String? _selectedPaymentMethod;
+  ExpenseKind? _selectedKind;
 
   @override
   void initState() {
@@ -128,7 +129,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
   bool get _hasFilters =>
       !_isCurrentMonth ||
       _selectedCategory != null ||
-      _selectedPaymentMethod != null;
+      _selectedPaymentMethod != null ||
+      _selectedKind != null;
 
   Future<void> _openFilterSheet() async {
     final result = await showLemeSheet<FilterResult>(
@@ -138,6 +140,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
         selectedYear: _selectedYear,
         selectedCategory: _selectedCategory,
         selectedPaymentMethod: _selectedPaymentMethod,
+        selectedKind: _selectedKind,
       ),
     );
     if (result == null) return;
@@ -146,6 +149,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
       _selectedYear = result.year;
       _selectedCategory = result.category;
       _selectedPaymentMethod = result.paymentMethod;
+      _selectedKind = result.kind;
     });
     _reload();
   }
@@ -356,7 +360,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
   }
 
   Widget _buildExpenseTile(Expense expense) {
-    final isFixed = expense.id.startsWith('fixed_');
+    final isFixed = expense.isFixed;
     final isEditable = !isFixed && !expense.isLoanInstallment;
     // O formulário só aceita valor positivo; um crédito da fatura só sai.
     final isCredit = expense.value < 0;
@@ -377,6 +381,9 @@ class _HomePageState extends State<HomePage> with RouteAware {
 
   List<Expense> get _filteredExpenses {
     var expenses = _controller.expenses;
+    if (_selectedKind != null) {
+      expenses = expenses.where((e) => e.kind == _selectedKind).toList();
+    }
     if (_selectedCategory != null) {
       expenses = expenses.where((e) => e.category == _selectedCategory).toList();
     }

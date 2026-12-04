@@ -56,13 +56,13 @@ class ExpenseTile extends StatelessWidget {
     final category = categoryOption(expense.category);
     final payment = paymentOption(expense.paymentMethod);
     final date = parseApiDate(expense.date);
-    final tag = isFixed
-        ? 'Fixa'
-        : expense.isLoanInstallment
-        ? 'Empréstimo'
-        : expense.isFromOpenFinance
-        ? 'Open Finance'
-        : null;
+    final kind = isFixed ? ExpenseKind.fixed : expense.kind;
+    final tag = switch (kind) {
+      ExpenseKind.fixed => 'Fixa',
+      ExpenseKind.loan => 'Empréstimo',
+      ExpenseKind.openFinance => 'Open Finance',
+      ExpenseKind.manual => null,
+    };
 
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
