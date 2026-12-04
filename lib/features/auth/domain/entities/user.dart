@@ -10,6 +10,9 @@ class User extends Equatable {
   final String? phone;
   final Plan? plan;
 
+  /// Avatar escolhido no Perfil (ex.: `avatar:capitao`); nulo usa a inicial.
+  final String? avatar;
+
   const User({
     required this.id,
     required this.name,
@@ -17,6 +20,7 @@ class User extends Equatable {
     required this.email,
     this.phone,
     this.plan,
+    this.avatar,
   });
 
   User copyWith({
@@ -25,6 +29,7 @@ class User extends Equatable {
     String? email,
     String? phone,
     Plan? plan,
+    String? avatar,
   }) {
     return User(
       id: id,
@@ -33,9 +38,10 @@ class User extends Equatable {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       plan: plan ?? this.plan,
+      avatar: avatar ?? this.avatar,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, lastName, email, phone, plan];
+  List<Object?> get props => [id, name, lastName, email, phone, plan, avatar];
 }

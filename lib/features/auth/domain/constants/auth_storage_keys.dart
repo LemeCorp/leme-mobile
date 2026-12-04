@@ -2,6 +2,10 @@
 abstract final class AuthStorageKeys {
   static const accessToken = 'access_token';
 
+  /// Cópia local do avatar do usuário (`avatar:<id>`). Vazio quando a API
+  /// diz que não há avatar; ausente quando ainda não foi buscado na sessão.
+  static const userAvatar = 'user_avatar';
+
   /// `'true'` quando o usuário ligou "Entrar com biometria" nas preferências:
   /// o app reabre pedindo a biometria em vez de e-mail e senha.
   static const biometricEnabled = 'biometric_enabled';

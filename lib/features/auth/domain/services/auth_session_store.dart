@@ -33,6 +33,12 @@ class AuthSessionStore {
     if (user.phone != null) {
       await _storage.write(key: 'user_phone', value: user.phone!);
     }
+    // O login da API ainda não traz o avatar: sem ele, a Home busca uma vez.
+    if (user.avatar != null) {
+      await _storage.write(key: AuthStorageKeys.userAvatar, value: user.avatar);
+    } else {
+      await _storage.delete(key: AuthStorageKeys.userAvatar);
+    }
     if (await isBiometricEnabled()) {
       await _writeCredentials(login: login, password: password);
     }

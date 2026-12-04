@@ -23,6 +23,7 @@ import 'package:finance_app_mobile/features/auth/domain/usecases/send_email_veri
 import 'package:finance_app_mobile/features/auth/domain/usecases/verify_email_code_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/reset_password_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/update_profile_usecase.dart';
+import 'package:finance_app_mobile/features/auth/domain/usecases/sync_user_avatar_usecase.dart';
 import 'package:finance_app_mobile/features/auth/domain/usecases/verify_reset_code_usecase.dart';
 import 'package:finance_app_mobile/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:finance_app_mobile/features/auth/presentation/controllers/forgot_password_controller.dart';
@@ -227,6 +228,14 @@ Future<void> initializeDependencies() async {
       () => UpdateProfileUseCase(injector<AuthRepository>()),
     );
   }
+  if (!injector.isRegistered<SyncUserAvatarUseCase>()) {
+    injector.registerLazySingleton<SyncUserAvatarUseCase>(
+      () => SyncUserAvatarUseCase(
+        injector<AuthRepository>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
   if (!injector.isRegistered<ChangePasswordUseCase>()) {
     injector.registerLazySingleton<ChangePasswordUseCase>(
       () => ChangePasswordUseCase(injector<AuthRepository>()),
@@ -324,6 +333,7 @@ Future<void> initializeDependencies() async {
         injector<DeleteExpenseUseCase>(),
         injector<UpdateExpenseUseCase>(),
         injector<GetCurrentSalaryCycleUseCase>(),
+        injector<SyncUserAvatarUseCase>(),
         injector<FlutterSecureStorage>(),
       ),
     );

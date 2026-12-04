@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../avatars/leme_avatars.dart';
 import 'leme_glass.dart';
 
 /// Card base do Leme: superfície grafite, raio 20, sem sombra. No iOS vira
@@ -123,17 +124,22 @@ class LemeIconBox extends StatelessWidget {
   }
 }
 
-/// Inicial do nome do usuário (ou foto) num quadrado arredondado.
+/// Avatar do usuário num quadrado arredondado: a foto, o avatar ilustrado
+/// escolhido no Perfil ou, sem nenhum dos dois, a inicial do nome.
 class LemeAvatar extends StatelessWidget {
   final String name;
   final double size;
   final ImageProvider? image;
+
+  /// Valor do campo `avatar` do usuário (ex.: `avatar:capitao`).
+  final String? avatar;
 
   const LemeAvatar({
     super.key,
     required this.name,
     this.size = 44,
     this.image,
+    this.avatar,
   });
 
   String get _initial {
@@ -143,6 +149,19 @@ class LemeAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final preset = image == null ? lemeAvatarPresetFor(avatar) : null;
+    if (preset != null) {
+      final shape = _boxShape(size * 0.32, outlined: LiquidGlass.enabled);
+      return ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          clipBehavior: Clip.antiAlias,
+          decoration: ShapeDecoration(color: preset.background, shape: shape),
+          child: LemeAvatarArt(preset: preset, size: size),
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: Container(
         width: size,
