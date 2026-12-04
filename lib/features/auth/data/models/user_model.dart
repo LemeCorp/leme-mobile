@@ -10,6 +10,7 @@ class UserModel extends Equatable {
   final String email;
   final String? phone;
   final PlanModel? plan;
+  final String? avatar;
 
   const UserModel({
     required this.id,
@@ -18,6 +19,7 @@ class UserModel extends Equatable {
     required this.email,
     this.phone,
     this.plan,
+    this.avatar,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -30,6 +32,7 @@ class UserModel extends Equatable {
       plan: json['plan'] != null
           ? PlanModel.fromJson(json['plan'] as Map<String, dynamic>)
           : null,
+      avatar: json['avatar'] as String?,
     );
   }
 
@@ -41,6 +44,7 @@ class UserModel extends Equatable {
       'email': email,
       if (phone != null) 'phone': phone,
       if (plan != null) 'plan': plan!.toJson(),
+      if (avatar != null) 'avatar': avatar,
     };
   }
 
@@ -52,9 +56,10 @@ class UserModel extends Equatable {
       email: email,
       phone: phone,
       plan: plan?.toEntity(),
+      avatar: avatar,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, lastName, email, phone, plan];
+  List<Object?> get props => [id, name, lastName, email, phone, plan, avatar];
 }

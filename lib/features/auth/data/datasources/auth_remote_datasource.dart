@@ -67,6 +67,8 @@ class AuthRemoteDataSource {
     String? phone,
     String? currentPassword,
     String? password,
+    String? avatar,
+    bool clearAvatar = false,
   }) async {
     final data = <String, dynamic>{};
     if (name != null) data['name'] = name;
@@ -75,8 +77,19 @@ class AuthRemoteDataSource {
     if (phone != null) data['phone'] = phone;
     if (currentPassword != null) data['currentPassword'] = currentPassword;
     if (password != null) data['password'] = password;
+    // `null` explícito apaga o avatar; sem a chave, a API mantém o atual.
+    if (clearAvatar) {
+      data['avatar'] = null;
+    } else if (avatar != null) {
+      data['avatar'] = avatar;
+    }
 
     final response = await _dio.put('/users/$id', data: data);
+    return UserModel.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<UserModel> getUser(String id) async {
+    final response = await _dio.get('/users/$id');
     return UserModel.fromJson(response.data as Map<String, dynamic>);
   }
 

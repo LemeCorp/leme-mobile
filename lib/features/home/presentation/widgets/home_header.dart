@@ -10,12 +10,14 @@ import '../../domain/controllers/notification_badge_controller.dart';
 class HomeHeader extends StatefulWidget {
   final String greeting;
   final String userName;
+  final String? userAvatar;
   final VoidCallback? onOpenSettings;
 
   const HomeHeader({
     super.key,
     required this.greeting,
     required this.userName,
+    this.userAvatar,
     this.onOpenSettings,
   });
 
@@ -66,7 +68,10 @@ class _HomeHeaderState extends State<HomeHeader> {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
                   children: [
-                    LemeAvatar(name: widget.userName),
+                    LemeAvatar(
+                      name: widget.userName,
+                      avatar: widget.userAvatar,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

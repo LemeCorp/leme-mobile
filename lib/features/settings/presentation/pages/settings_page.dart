@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../auth/domain/constants/auth_storage_keys.dart';
 import '../../../auth/domain/services/auth_session_store.dart';
 import '../../../auth/domain/usecases/biometric_login_usecases.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
@@ -28,6 +29,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String _name = '';
   String _lastName = '';
   String _email = '';
+  String? _avatar;
 
   @override
   void initState() {
@@ -39,6 +41,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final name = await _storage.read(key: 'user_name') ?? '';
     final lastName = await _storage.read(key: 'user_lastName') ?? '';
     final email = await _storage.read(key: 'user_email') ?? '';
+    final avatar = await _storage.read(key: AuthStorageKeys.userAvatar);
     final biometric = await AuthSessionStore(_storage).isBiometricEnabled();
     if (!mounted) return;
     setState(() {
@@ -46,6 +49,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _name = name;
       _lastName = lastName;
       _email = email;
+      _avatar = avatar;
     });
   }
 
@@ -124,7 +128,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () => _open(AppRoutes.profile),
                 child: Row(
                   children: [
-                    LemeAvatar(name: _name, size: 52),
+                    LemeAvatar(name: _name, size: 52, avatar: _avatar),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
