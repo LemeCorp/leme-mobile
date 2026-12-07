@@ -3,11 +3,14 @@ name: Flutter CI/CD
 on:
   push:
     branches:
-      - master
+      - production
+      - development
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    # a branch tem o mesmo nome do environment
+    environment: ${{ github.ref_name }}
 
     steps:
       - uses: actions/checkout@v3
@@ -32,20 +35,20 @@ jobs:
           echo "keyAlias=$KEY_ALIAS" >> android/key.properties
           echo "storeFile=keystore.jks" >> android/key.properties
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_BASE64: ${{ vars.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ vars.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ vars.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ vars.KEY_ALIAS }}
 
       - name: Setup Google Play service account
         run: echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > android/service-account.json
         env:
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
 
-      - name: Setup .env from secrets
+      - name: Setup .env from variables
         run: |
           if [ -z "$API_URL" ]; then
-            echo "::error::Secret API_URL não configurado"
+            echo "::error::Variável API_URL não configurada no environment"
             exit 1
           fi
           echo "API_URL=$API_URL" > .env
@@ -53,30 +56,33 @@ jobs:
           # Sem as chaves do Firebase o app funciona igual, só sem push
           for key in FIREBASE_PROJECT_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_API_KEY_ANDROID FIREBASE_APP_ID_ANDROID FIREBASE_API_KEY_IOS FIREBASE_APP_ID_IOS FIREBASE_IOS_BUNDLE_ID; do
             if [ -z "${!key}" ]; then
-              echo "::warning::Secret $key não configurado: o push pode não funcionar"
+              echo "::warning::Variável $key não configurada no environment: o push pode não funcionar"
             fi
             echo "$key=${!key}" >> .env
           done
         env:
-          API_URL: ${{ secrets.API_URL }}
-          X_API_KEY: ${{ secrets.X_API_KEY }}
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
-          FIREBASE_API_KEY_ANDROID: ${{ secrets.FIREBASE_API_KEY_ANDROID }}
-          FIREBASE_APP_ID_ANDROID: ${{ secrets.FIREBASE_APP_ID_ANDROID }}
-          FIREBASE_API_KEY_IOS: ${{ secrets.FIREBASE_API_KEY_IOS }}
-          FIREBASE_APP_ID_IOS: ${{ secrets.FIREBASE_APP_ID_IOS }}
-          FIREBASE_IOS_BUNDLE_ID: ${{ secrets.FIREBASE_IOS_BUNDLE_ID }}
+          API_URL: ${{ vars.API_URL }}
+          X_API_KEY: ${{ vars.X_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_API_KEY_ANDROID: ${{ vars.FIREBASE_API_KEY_ANDROID }}
+          FIREBASE_APP_ID_ANDROID: ${{ vars.FIREBASE_APP_ID_ANDROID }}
+          FIREBASE_API_KEY_IOS: ${{ vars.FIREBASE_API_KEY_IOS }}
+          FIREBASE_APP_ID_IOS: ${{ vars.FIREBASE_APP_ID_IOS }}
+          FIREBASE_IOS_BUNDLE_ID: ${{ vars.FIREBASE_IOS_BUNDLE_ID }}
 
       - name: Run Fastlane (Android)
         uses: maierj/fastlane-action@v3.0.0
         with:
           subdirectory: 'android'
           lane: 'deploy'
+        env:
+          PLAY_TRACK: ${{ github.ref_name == 'production' && 'production' || 'alpha' }}
 
   notify:
     runs-on: ubuntu-latest
     needs: build
+    environment: ${{ github.ref_name }}
     if: always()   # roda mesmo se o build falhar
     permissions:
       contents: read
@@ -140,8 +146,8 @@ jobs:
 
       - name: Send Telegram Notification
         env:
-          CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_IDS: ${{ vars.TELEGRAM_CHAT_ID }}
+          BOT_TOKEN: ${{ vars.TELEGRAM_BOT_TOKEN }}
           MESSAGE: ${{ steps.msg.outputs.text }}
         run: |
           # A conexão com api.telegram.org às vezes cai no runner, por isso o retry.
@@ -149,7 +155,7 @@ jobs:
           failed=0
           IFS=', ' read -ra chats <<<"$CHAT_IDS"
           if [ ${#chats[@]} -eq 0 ] || [ -z "$BOT_TOKEN" ]; then
-            echo "::error::Secrets TELEGRAM_CHAT_ID/TELEGRAM_BOT_TOKEN não configurados"
+            echo "::error::Variáveis TELEGRAM_CHAT_ID/TELEGRAM_BOT_TOKEN não configuradas no environment"
             exit 1
           fi
           for chat in "${chats[@]}"; do

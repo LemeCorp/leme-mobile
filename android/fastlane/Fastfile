@@ -1,7 +1,7 @@
 default_platform(:android)
 
 platform :android do
-  desc "Build and deploy the Android app to the Play Store (internal track)"
+  desc "Build and deploy the Android app to the Play Store (track from PLAY_TRACK, default alpha)"
   lane :deploy do
     build_number = ENV["GITHUB_RUN_NUMBER"] || "1"
 
@@ -10,7 +10,7 @@ platform :android do
     end
 
     upload_to_play_store(
-      track: "alpha",
+      track: ENV.fetch("PLAY_TRACK", "alpha"),
       aab: "../build/app/outputs/bundle/release/app-release.aab",
       skip_upload_metadata: true,
       skip_upload_images: true,
