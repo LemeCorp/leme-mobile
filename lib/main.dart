@@ -4,6 +4,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/theme/app_theme.dart';
 import 'di/injector.dart';
+import 'features/telemetry/presentation/telemetry.dart';
+import 'features/telemetry/presentation/telemetry_route_observer.dart';
 import 'routes/app_pages.dart';
 import 'routes/app_routes.dart';
 
@@ -36,7 +38,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load();
   await initializeDependencies();
-  
+  Telemetry.start();
+
   // Verifica atualizações antes de iniciar o app
   bool hasUpdate = await _checkForUpdates();
   
@@ -56,7 +59,7 @@ class FinanceApp extends StatelessWidget {
       theme: LiquidGlass.enabled ? AppTheme.glass : AppTheme.dark,
       initialRoute: hasUpdate ? AppRoutes.updateAvailable : AppRoutes.splash,
       routes: AppPages.routes,
-      navigatorObservers: [routeObserver],
+      navigatorObservers: [routeObserver, TelemetryRouteObserver()],
     );
   }
 }
