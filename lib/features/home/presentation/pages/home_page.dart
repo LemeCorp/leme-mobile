@@ -19,6 +19,8 @@ import '../../../push_notifications/presentation/controllers/push_notifications_
 import '../../../plans/presentation/controllers/plan_access_controller.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../reports/presentation/pages/reports_page.dart';
+import '../../../telemetry/domain/constants/telemetry_events.dart';
+import '../../../telemetry/presentation/telemetry.dart';
 import '../../domain/controllers/notification_badge_controller.dart';
 import '../../domain/entities/expense.dart';
 import '../controllers/home_controller.dart';
@@ -53,6 +55,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     super.initState();
     _controller.addListener(_onStateChanged);
     _pushNotices = _push.notices.listen(_onPush);
+    Telemetry.homeTab(TelemetryHomeTabs.inicio);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _planAccess.load();
       _reload();
@@ -217,10 +220,25 @@ class _HomePageState extends State<HomePage> with RouteAware {
       ),
       bottomNavigationBar: HomeBottomNav(
         selectedIndex: _selectedIndex,
-        onItemTapped: (index) => setState(() => _selectedIndex = index),
+        onItemTapped: _selectTab,
         onAddTapped: _onAddExpense,
       ),
     );
+  }
+
+  /// Abas da navegação (o 2 é o botão de adicionar, que não é aba).
+  static const _tabNames = {
+    0: TelemetryHomeTabs.inicio,
+    1: TelemetryHomeTabs.cartoes,
+    3: TelemetryHomeTabs.fixas,
+    4: TelemetryHomeTabs.relatorios,
+  };
+
+  void _selectTab(int index) {
+    final changed = index != _selectedIndex;
+    setState(() => _selectedIndex = index);
+    final name = _tabNames[index];
+    if (changed && name != null) Telemetry.homeTab(name);
   }
 
   /// [bottomInset] é a altura da navegação flutuante (zero fora do iOS).

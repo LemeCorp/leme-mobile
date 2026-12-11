@@ -5,6 +5,7 @@ import '../../../routes/app_routes.dart';
 import '../domain/entities/plan.dart';
 import '../domain/entities/plan_feature.dart';
 import '../domain/entities/plan_gate.dart';
+import '../../telemetry/presentation/telemetry.dart';
 import 'controllers/plan_access_controller.dart';
 import 'widgets/plan_upgrade_sheet.dart';
 
@@ -21,6 +22,7 @@ Future<bool> ensurePlanAccess(BuildContext context, PlanGate gate) async {
   final current = access.currentPlan!;
   final required = access.cheapestPlanUnlocking(gate);
   final name = _featureName(gate, required);
+  Telemetry.paywallShown(_featureCode(gate, required));
   final openPlans = await showPlanUpgradeSheet(
     context,
     closeWhen: _recheck(access, allowed),
@@ -57,6 +59,7 @@ Future<bool> ensurePlanLimit(
   if (plan == null || limit == null || used < limit) return true;
   if (!context.mounted) return false;
 
+  Telemetry.paywallShown(code.value);
   final openPlans = await showPlanUpgradeSheet(
     context,
     closeWhen: _recheck(access, withinLimit),
@@ -79,6 +82,16 @@ Future<void> openPlansPage(BuildContext context) async {
 /// `true` se a recarga liberou o recurso, e o convite fecha sozinho.
 Future<bool> _recheck(PlanAccessController access, bool Function() allowed) =>
     access.load().then((_) => allowed());
+
+/// Código da feature que [gate] pede (`ADVANCED_REPORTS`): a mesma de
+/// [_featureName], para o ADM juntar os convites por recurso.
+String _featureCode(PlanGate gate, Plan? required) {
+  for (final code in gate.unlockedBy) {
+    final feature = required?.getFeature(code);
+    if (feature != null && feature.included) return code.value;
+  }
+  return gate.unlockedBy.first.value;
+}
 
 /// Nome da feature como o ADM cadastrou no plano que libera [gate].
 String _featureName(PlanGate gate, Plan? required) {
