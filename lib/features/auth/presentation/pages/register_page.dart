@@ -8,6 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand/brand.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../telemetry/presentation/telemetry.dart';
 import '../controllers/register_controller.dart';
 
 class _CpfInputFormatter extends TextInputFormatter {
@@ -174,6 +175,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!mounted) return;
     if (!created) return _showError();
 
+    Telemetry.signupCompleted();
     showLemeSnackBar(context, 'Conta criada. Entre para começar.');
     Navigator.pushReplacementNamed(context, AppRoutes.login);
   }
