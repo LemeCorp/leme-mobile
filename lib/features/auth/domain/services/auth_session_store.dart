@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../../core/storage/secure_storage_wipe.dart';
 import '../constants/auth_storage_keys.dart';
 import '../entities/login_result.dart';
 
@@ -75,7 +76,9 @@ class AuthSessionStore {
     await _storage.write(key: AuthStorageKeys.biometricPassword, value: password);
   }
 
-  Future<void> clear() => _storage.deleteAll();
+  /// Apaga a sessão e o que veio com ela. Não leva junto o id da instalação
+  /// (telemetria), que não é da conta.
+  Future<void> clear() => wipeSecureStorage(_storage);
 
   Future<void> _writeCredentials({
     required String login,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../../core/storage/secure_storage_wipe.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
@@ -12,6 +13,7 @@ import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../plans/presentation/widgets/plan_lock_pill.dart';
 import '../../../push_notifications/presentation/controllers/push_notifications_controller.dart';
+import '../../../telemetry/presentation/telemetry.dart';
 import '../widgets/biometric_password_sheet.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -108,7 +110,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!confirmed) return;
     // Antes de apagar o login: a API para de mandar push para este aparelho.
     await injector<PushNotificationsController>().stop();
-    await _storage.deleteAll();
+    // Os eventos que faltam vão ainda com o token de quem os gerou.
+    await Telemetry.flush();
+    await wipeSecureStorage(_storage);
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
   }

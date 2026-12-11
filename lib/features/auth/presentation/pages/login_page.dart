@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand/brand.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../telemetry/presentation/telemetry.dart';
 import '../controllers/auth_controller.dart';
 
 class LoginPage extends StatefulWidget {
@@ -41,6 +42,7 @@ class _LoginPageState extends State<LoginPage> {
     if (!mounted) return;
 
     if (_authController.status == AuthStatus.success) {
+      Telemetry.loginCompleted();
       Navigator.pushReplacementNamed(context, AppRoutes.home);
     } else if (_authController.status == AuthStatus.error) {
       showLemeSnackBar(
