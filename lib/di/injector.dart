@@ -142,6 +142,12 @@ import 'package:finance_app_mobile/features/push_notifications/data/repositories
 import 'package:finance_app_mobile/features/push_notifications/domain/repositories/device_repository.dart';
 import 'package:finance_app_mobile/features/push_notifications/domain/usecases/device_usecases.dart';
 import 'package:finance_app_mobile/features/push_notifications/presentation/controllers/push_notifications_controller.dart';
+import 'package:finance_app_mobile/features/telemetry/data/datasources/telemetry_local_datasource.dart';
+import 'package:finance_app_mobile/features/telemetry/data/datasources/telemetry_remote_datasource.dart';
+import 'package:finance_app_mobile/features/telemetry/data/repositories/telemetry_repository_impl.dart';
+import 'package:finance_app_mobile/features/telemetry/domain/repositories/telemetry_repository.dart';
+import 'package:finance_app_mobile/features/telemetry/domain/usecases/telemetry_usecases.dart';
+import 'package:finance_app_mobile/features/telemetry/presentation/telemetry_tracker.dart';
 
 final injector = GetIt.instance;
 
@@ -1044,6 +1050,44 @@ Future<void> initializeDependencies() async {
     injector.registerFactory<AccountDeletionController>(
       () => AccountDeletionController(
         injector<GenerateAccountDeletionTokenUseCase>(),
+      ),
+    );
+  }
+
+  // Telemetria: um só rastreador para o app inteiro (fila, sessão e envio).
+  if (!injector.isRegistered<TelemetryRemoteDataSource>()) {
+    injector.registerLazySingleton<TelemetryRemoteDataSource>(
+      () => TelemetryRemoteDataSource(injector<Dio>()),
+    );
+  }
+  if (!injector.isRegistered<TelemetryLocalDataSource>()) {
+    injector.registerLazySingleton<TelemetryLocalDataSource>(
+      () => TelemetryLocalDataSource(injector<FlutterSecureStorage>()),
+    );
+  }
+  if (!injector.isRegistered<TelemetryRepository>()) {
+    injector.registerLazySingleton<TelemetryRepository>(
+      () => TelemetryRepositoryImpl(
+        injector<TelemetryRemoteDataSource>(),
+        injector<TelemetryLocalDataSource>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<GetTelemetryContextUseCase>()) {
+    injector.registerLazySingleton<GetTelemetryContextUseCase>(
+      () => GetTelemetryContextUseCase(injector<TelemetryRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SendTelemetryEventsUseCase>()) {
+    injector.registerLazySingleton<SendTelemetryEventsUseCase>(
+      () => SendTelemetryEventsUseCase(injector<TelemetryRepository>()),
+    );
+  }
+  if (!injector.isRegistered<TelemetryTracker>()) {
+    injector.registerLazySingleton<TelemetryTracker>(
+      () => TelemetryTracker(
+        injector<GetTelemetryContextUseCase>(),
+        injector<SendTelemetryEventsUseCase>(),
       ),
     );
   }
