@@ -32,3 +32,11 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# Arquivos da publicação (nunca commitar chaves e certificados)
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+fastlane/report.xml
+fastlane/README.md
