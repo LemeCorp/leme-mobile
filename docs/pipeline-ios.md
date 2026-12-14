@@ -5,7 +5,7 @@ O `.github/workflows/pipeline.yml` publica o iPhone junto com o Android:
 | Branch | Android | iOS |
 |---|---|---|
 | `development` | Play Store, faixa `alpha` | TestFlight |
-| `production` | Play Store, produção | TestFlight, ou revisão da App Store se `IOS_SUBMIT_FOR_REVIEW=true` |
+| `production` | Play Store, produção | App Store: vai para a revisão da Apple e é publicado sozinho se aprovado |
 
 Enquanto as 5 variáveis abaixo não existirem no environment, o job do iOS é pulado e o Android segue normal.
 
@@ -58,14 +58,20 @@ Em App Store Connect > TestFlight > Teste interno, crie um grupo com distribuiç
 
 ## Publicar na App Store
 
-- A **primeira versão** é enviada à mão no App Store Connect (textos, fotos das telas, privacidade).
-- Depois de aprovada, para a `production` enviar sozinha para revisão:
+Fazer merge na `production` envia o app direto para a App Store, sem passo manual. A Apple sempre revisa antes de o público ver.
 
-  ```bash
-  gh variable set IOS_SUBMIT_FOR_REVIEW --env production --body true
-  ```
+Antes do **primeiro** envio, preencha uma vez no App Store Connect (sem isso o envio para revisão falha, mas o build fica no TestFlight):
 
-- Cada versão nova na App Store precisa de um número maior em `version:` no `pubspec.yaml` (ex.: `1.0.1`). O número do build o pipeline preenche sozinho.
+- descrição, palavras-chave, link de suporte e fotos das telas
+- privacidade do app (dados coletados e link da política)
+- classificação etária, categoria, preço e disponibilidade, direitos de conteúdo
+- conta de teste para o revisor entrar no app
+
+A cada versão nova:
+
+- aumente `version:` no `pubspec.yaml` (ex.: `1.0.1`). Depois de publicada, a Apple não aceita mais builds da mesma versão, nem no TestFlight. O número do build o pipeline preenche sozinho.
+- o texto de "Novidades" enviado é "Melhorias e correções."
+- se já houver uma versão aguardando revisão, o novo envio falha; cancele a anterior no App Store Connect e rode o pipeline de novo.
 
 ## Custo
 
