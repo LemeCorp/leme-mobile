@@ -4,7 +4,7 @@ APP_IDENTIFIER = "com.chicoski.leme"
 TEAM_ID = "X79N9N898D"
 
 platform :ios do
-  desc "Build and send the iOS app to TestFlight (IOS_SUBMIT_FOR_REVIEW=true sends it to App Store review)"
+  desc "Build the iOS app and send it to TestFlight, or to the App Store when IOS_TRACK=appstore"
   lane :deploy do
     # chaveiro temporário no runner, onde o certificado é instalado
     setup_ci
@@ -61,8 +61,9 @@ platform :ios do
       output_name: "Leme.ipa"
     )
 
-    if ENV["IOS_SUBMIT_FOR_REVIEW"] == "true"
-      # envia para revisão; depois de aprovada, a Apple publica sozinha
+    if ENV["IOS_TRACK"] == "appstore"
+      # production: envia direto para a App Store. A Apple revisa e publica sozinha se aprovar.
+      # Na primeira versão o fastlane ignora release_notes.
       upload_to_app_store(
         api_key: api_key,
         submit_for_review: true,
