@@ -117,7 +117,9 @@ jobs:
     needs: ios_config
     if: needs.ios_config.outputs.enabled == 'true'
     # minuto de Mac custa cerca de 10x o de Linux, por isso o timeout e o cancelamento
-    runs-on: macos-26
+    # macos-26 (Apple Silicon) ficou sem máquina livre no GitHub e o job era cancelado
+    # na fila; a versão Intel tem o mesmo macOS 26 e o Xcode 26 que a Apple exige
+    runs-on: macos-26-intel
     # em production o job espera a Apple processar o build antes de enviar para revisão
     timeout-minutes: ${{ github.ref_name == 'production' && 90 || 45 }}
     environment: ${{ github.ref_name }}
