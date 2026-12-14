@@ -45,7 +45,9 @@ jobs:
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
 
-      - name: Setup .env from variables
+      # &setup_env: o job do iOS reaproveita este passo
+      - &setup_env
+        name: Setup .env from variables
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::Variável API_URL não configurada no environment"
@@ -79,9 +81,89 @@ jobs:
         env:
           PLAY_TRACK: ${{ github.ref_name == 'production' && 'production' || 'alpha' }}
 
+  # Confere num runner Linux (barato) se as chaves da Apple já foram cadastradas
+  ios_config:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name }}
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Conferir configuração do iOS
+        id: check
+        env:
+          # só true/false, para o valor das chaves não aparecer no log
+          APPSTORE_KEY_ID: ${{ vars.APPSTORE_KEY_ID != '' }}
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID != '' }}
+          APPSTORE_KEY_BASE64: ${{ vars.APPSTORE_KEY_BASE64 != '' }}
+          IOS_DIST_CERT_BASE64: ${{ vars.IOS_DIST_CERT_BASE64 != '' }}
+          IOS_DIST_CERT_PASSWORD: ${{ vars.IOS_DIST_CERT_PASSWORD != '' }}
+        run: |
+          keys=(APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPSTORE_KEY_BASE64 IOS_DIST_CERT_BASE64 IOS_DIST_CERT_PASSWORD)
+          missing=()
+          for key in "${keys[@]}"; do
+            [ "${!key}" = "true" ] || missing+=("$key")
+          done
+          if [ ${#missing[@]} -eq ${#keys[@]} ]; then
+            echo "::notice::iOS não configurado neste environment: publicação do iPhone pulada (veja docs/pipeline-ios.md)"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::iOS configurado pela metade. Faltam: ${missing[*]}"
+            exit 1
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ios:
+    needs: ios_config
+    if: needs.ios_config.outputs.enabled == 'true'
+    # minuto de Mac custa cerca de 10x o de Linux, por isso o timeout e o cancelamento
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: ${{ github.ref_name }}
+    concurrency:
+      group: ios-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Setup Ruby and dependencies
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: 'ios'
+
+      - *setup_env
+
+      - name: Setup certificado de distribuição
+        run: echo "$IOS_DIST_CERT_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+        env:
+          IOS_DIST_CERT_BASE64: ${{ vars.IOS_DIST_CERT_BASE64 }}
+
+      - name: Run Fastlane (iOS)
+        working-directory: ios
+        run: bundle exec fastlane ios deploy
+        env:
+          LANG: en_US.UTF-8
+          LC_ALL: en_US.UTF-8
+          APPSTORE_KEY_ID: ${{ vars.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_BASE64: ${{ vars.APPSTORE_KEY_BASE64 }}
+          IOS_CERTIFICATE_PATH: ${{ runner.temp }}/dist.p12
+          IOS_DIST_CERT_PASSWORD: ${{ vars.IOS_DIST_CERT_PASSWORD }}
+          # só production, e só depois de ligar a variável (ver docs/pipeline-ios.md)
+          IOS_SUBMIT_FOR_REVIEW: ${{ github.ref_name == 'production' && vars.IOS_SUBMIT_FOR_REVIEW == 'true' }}
+
   notify:
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, ios_config, ios]
     environment: ${{ github.ref_name }}
     if: always()   # roda mesmo se o build falhar
     permissions:
@@ -97,6 +179,9 @@ jobs:
           SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
           RESULT: ${{ needs.build.result }}
+          IOS_CONFIG_RESULT: ${{ needs.ios_config.result }}
+          IOS_ENABLED: ${{ needs.ios_config.outputs.enabled }}
+          IOS_RESULT: ${{ needs.ios.result }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           COMMIT_AUTHOR: ${{ github.event.head_commit.author.name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -104,12 +189,22 @@ jobs:
         run: |
           esc() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
-          case "$RESULT" in
-            success)   status="✅ Sucesso" ;;
-            failure)   status="❌ Falhou" ;;
-            cancelled) status="⚪ Cancelado" ;;
-            *)         status="⚠️ $RESULT" ;;
-          esac
+          label() {
+            case "$1" in
+              success)   echo "✅ Sucesso" ;;
+              failure)   echo "❌ Falhou" ;;
+              cancelled) echo "⚪ Cancelado" ;;
+              *)         echo "⚠️ $1" ;;
+            esac
+          }
+          android_status=$(label "$RESULT")
+          if [ "$IOS_CONFIG_RESULT" != "success" ]; then
+            ios_status=$(label "$IOS_CONFIG_RESULT")
+          elif [ "$IOS_ENABLED" != "true" ]; then
+            ios_status="⏭️ Não configurado"
+          else
+            ios_status=$(label "$IOS_RESULT")
+          fi
 
           # PR associada ao commit (se houver); senão usa o autor do commit
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] // empty' 2>/dev/null || true)
@@ -128,9 +223,10 @@ jobs:
 
           {
             echo "text<<EOF_MSG"
-            echo "<b>$(esc "$PROJECT")</b> — Deploy Android"
+            echo "<b>$(esc "$PROJECT")</b> — Deploy"
             echo ""
-            echo "<b>Status:</b> $status"
+            echo "<b>Android:</b> $android_status"
+            echo "<b>iPhone:</b> $ios_status"
             echo "<b>Branch:</b> <code>$(esc "$BRANCH")</code>"
             if [ -n "$pr" ]; then
               echo "<b>PR:</b> <a href=\"$pr_url\">#$pr_number</a> $(esc "$pr_title")"
