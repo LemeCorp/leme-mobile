@@ -48,6 +48,12 @@ platform :ios do
       profile_name: profile_name
     )
 
+    # baixa os pacotes Swift antes; sem isso o -showBuildSettings do build_app
+    # passa do tempo limite no Mac do GitHub
+    Dir.chdir("..") do
+      sh("xcodebuild", "-resolvePackageDependencies", "-workspace", "Runner.xcworkspace", "-scheme", "Runner")
+    end
+
     build_app(
       workspace: "Runner.xcworkspace",
       scheme: "Runner",
