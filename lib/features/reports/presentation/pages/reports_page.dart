@@ -9,6 +9,7 @@ import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/controllers/plan_access_controller.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../controllers/reports_controller.dart';
+import '../../../ai_consent/presentation/ai_consent.dart';
 import '../widgets/ai_chat_sheet.dart';
 import '../widgets/categories_card.dart';
 import '../widgets/fixed_vs_variable_card.dart';
@@ -58,6 +59,8 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Future<void> _onOpenAi() async {
     if (!await ensurePlanAccess(context, PlanGate.aiInsights)) return;
+    if (!mounted) return;
+    if (!await ensureAiConsent(context)) return;
     if (!mounted) return;
     showLemeSheet<void>(context, builder: (_) => const AiChatSheet());
   }
