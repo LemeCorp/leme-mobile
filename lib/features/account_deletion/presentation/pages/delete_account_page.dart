@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
@@ -8,6 +9,9 @@ import '../controllers/account_deletion_controller.dart';
 
 /// Configurações > Excluir conta. Gera o token que o site pede, junto com o
 /// código enviado por e-mail, para apagar a conta.
+/// Página do site em que a exclusão é concluída.
+final Uri _deleteAccountUrl = Uri.parse('https://leme.uno/excluir-conta');
+
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
 
@@ -33,6 +37,15 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
       _controller.errorMessage ?? 'Não foi possível gerar o token.',
       error: true,
     );
+  }
+
+  Future<void> _onOpenSite() async {
+    final opened = await launchUrl(
+      _deleteAccountUrl,
+      mode: LaunchMode.externalApplication,
+    );
+    if (opened || !mounted) return;
+    showLemeSnackBar(context, 'Não foi possível abrir o site.', error: true);
   }
 
   Future<void> _onCopy(String token) async {
@@ -61,6 +74,12 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                         const _WarningCard(),
                         const SizedBox(height: 16),
                         const _StepsCard(),
+                        const SizedBox(height: 16),
+                        LemeSecondaryButton(
+                          label: 'Abrir página Excluir conta',
+                          icon: Icons.open_in_new_rounded,
+                          onPressed: _onOpenSite,
+                        ),
                       ],
                     ),
                   ),
