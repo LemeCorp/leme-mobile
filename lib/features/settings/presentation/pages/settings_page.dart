@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/storage/secure_storage_wipe.dart';
+import '../../../../core/constants/legal_links.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../ai_consent/domain/services/ai_consent_store.dart';
+import '../../../ai_consent/presentation/ai_consent.dart';
 import '../../../auth/domain/constants/auth_storage_keys.dart';
 import '../../../auth/domain/services/auth_session_store.dart';
 import '../../../auth/domain/usecases/biometric_login_usecases.dart';
@@ -28,6 +32,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _notificationsEnabled = true;
   bool _biometricEnabled = false;
   bool _biometricBusy = false;
+  bool _aiConsent = false;
   String _name = '';
   String _lastName = '';
   String _email = '';
@@ -45,8 +50,10 @@ class _SettingsPageState extends State<SettingsPage> {
     final email = await _storage.read(key: 'user_email') ?? '';
     final avatar = await _storage.read(key: AuthStorageKeys.userAvatar);
     final biometric = await AuthSessionStore(_storage).isBiometricEnabled();
+    final aiConsent = await AiConsentStore(_storage).isGranted();
     if (!mounted) return;
     setState(() {
+      _aiConsent = aiConsent;
       _biometricEnabled = biometric;
       _name = name;
       _lastName = lastName;
@@ -69,6 +76,27 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!await ensurePlanAccess(context, PlanGate.patrimony)) return;
     if (!mounted) return;
     await _open(AppRoutes.patrimony);
+  }
+
+  Future<void> _toggleAiConsent(bool enable) async {
+    final store = AiConsentStore(_storage);
+    var granted = false;
+    if (enable) {
+      granted = await ensureAiConsent(context, store: store);
+    } else {
+      await store.revoke();
+    }
+    if (mounted) setState(() => _aiConsent = granted);
+  }
+
+  Future<void> _openPrivacyPolicy() async {
+    final opened = await launchUrl(
+      privacyPolicyUrl,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      showLemeSnackBar(context, 'Não foi possível abrir o site.', error: true);
+    }
   }
 
   Future<void> _toggleBiometric(bool enable) async {
@@ -245,6 +273,14 @@ class _SettingsPageState extends State<SettingsPage> {
                     onChanged: _biometricBusy ? null : _toggleBiometric,
                     padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
                   ),
+                  LemeSwitchRow(
+                    icon: Icons.auto_awesome_outlined,
+                    title: 'Compartilhar dados com a IA',
+                    subtitle: 'Usado pelo Timão e pelas sugestões',
+                    value: _aiConsent,
+                    onChanged: _toggleAiConsent,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                  ),
                   const LemeListTile(
                     icon: Icons.dark_mode_outlined,
                     title: 'Tema',
@@ -266,6 +302,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       'Versão 1.0.0',
                       style: TextStyle(color: AppColors.cinza, fontSize: 13),
                     ),
+                  ),
+                  LemeListTile(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Política de privacidade',
+                    onTap: _openPrivacyPolicy,
                   ),
                   LemeListTile(
                     icon: Icons.logout_rounded,
