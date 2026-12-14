@@ -157,6 +157,9 @@ jobs:
         env:
           LANG: en_US.UTF-8
           LC_ALL: en_US.UTF-8
+          # no Mac do GitHub o xcodebuild -showBuildSettings demora mais que os 3 s padrão
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "3"
           APPSTORE_KEY_ID: ${{ vars.APPSTORE_KEY_ID }}
           APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
           APPSTORE_KEY_BASE64: ${{ vars.APPSTORE_KEY_BASE64 }}
