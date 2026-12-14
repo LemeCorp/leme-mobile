@@ -5,6 +5,7 @@ import '../../../../core/formatters/currency_input_formatter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
+import '../../../ai_consent/presentation/ai_consent.dart';
 import '../../../plans/domain/entities/plan_gate.dart';
 import '../../../plans/presentation/plan_access.dart';
 import '../../../plans/presentation/widgets/plan_lock_pill.dart';
@@ -64,6 +65,8 @@ class _BudgetEditorPageState extends State<BudgetEditorPage> {
 
   Future<void> _onSuggest() async {
     if (!await ensurePlanAccess(context, PlanGate.aiInsights)) return;
+    if (!mounted) return;
+    if (!await ensureAiConsent(context)) return;
     if (!mounted) return;
 
     final suggestion = await showLemeSheet<BudgetSuggestion>(
