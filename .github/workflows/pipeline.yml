@@ -118,11 +118,13 @@ jobs:
     if: needs.ios_config.outputs.enabled == 'true'
     # minuto de Mac custa cerca de 10x o de Linux, por isso o timeout e o cancelamento
     runs-on: macos-26
-    timeout-minutes: 45
+    # em production o job espera a Apple processar o build antes de enviar para revisão
+    timeout-minutes: ${{ github.ref_name == 'production' && 90 || 45 }}
     environment: ${{ github.ref_name }}
     concurrency:
       group: ios-${{ github.ref }}
-      cancel-in-progress: true
+      # não interrompe um envio para a App Store pela metade
+      cancel-in-progress: ${{ github.ref_name != 'production' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -158,8 +160,7 @@ jobs:
           APPSTORE_KEY_BASE64: ${{ vars.APPSTORE_KEY_BASE64 }}
           IOS_CERTIFICATE_PATH: ${{ runner.temp }}/dist.p12
           IOS_DIST_CERT_PASSWORD: ${{ vars.IOS_DIST_CERT_PASSWORD }}
-          # só production, e só depois de ligar a variável (ver docs/pipeline-ios.md)
-          IOS_SUBMIT_FOR_REVIEW: ${{ github.ref_name == 'production' && vars.IOS_SUBMIT_FOR_REVIEW == 'true' }}
+          IOS_TRACK: ${{ github.ref_name == 'production' && 'appstore' || 'testflight' }}
 
   notify:
     runs-on: ubuntu-latest
