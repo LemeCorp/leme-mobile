@@ -7,7 +7,10 @@ abstract final class KeptStorageKeys {
   /// Sorteado na primeira abertura (ver `features/telemetry`).
   static const telemetryAnonymousId = 'telemetry_anonymous_id';
 
-  static const all = [telemetryAnonymousId];
+  /// Contas que permitiram o envio de dados à IA (ver `features/ai_consent`).
+  static const aiConsentUsers = 'ai_consent_users';
+
+  static const all = [telemetryAnonymousId, aiConsentUsers];
 }
 
 /// Apaga tudo do armazenamento seguro (sessão, credenciais, avatar...) menos

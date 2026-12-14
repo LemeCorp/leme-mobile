@@ -17,6 +17,7 @@ import 'package:finance_app_mobile/features/plans/presentation/controllers/plan_
 import 'package:finance_app_mobile/routes/app_pages.dart';
 import 'package:finance_app_mobile/routes/app_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:get_it/get_it.dart';
@@ -30,6 +31,10 @@ void main() {
   late PlanAccessController access;
 
   setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({
+      'user_id': 'u1',
+      'ai_consent_users': 'u1',
+    });
     repository = FakeBudgetRepository();
     plans = CatalogPlanRepository()..userPlan = catalogPro;
     access = PlanAccessController(
@@ -486,6 +491,24 @@ void main() {
       );
 
       await tester.tap(find.text('Sugerir com IA'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gerar sugestão'), findsNothing);
+    });
+
+    testWidgets('sem permissão para a IA, pergunta antes de abrir a sugestão', (
+      tester,
+    ) async {
+      FlutterSecureStorage.setMockInitialValues({'user_id': 'u1'});
+      await openEditor(tester);
+
+      await tester.tap(find.text('Sugerir com IA'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Permitir e continuar'), findsOneWidget);
+      expect(find.text('Gerar sugestão'), findsNothing);
+
+      await tester.tap(find.text('Agora não'));
       await tester.pumpAndSettle();
 
       expect(find.text('Gerar sugestão'), findsNothing);
