@@ -5,6 +5,7 @@ import 'package:finance_app_mobile/features/assistant/domain/entities/assistant_
 import 'package:finance_app_mobile/features/assistant/domain/entities/assistant_quota.dart';
 import 'package:finance_app_mobile/features/assistant/domain/entities/assistant_reply.dart';
 import 'package:finance_app_mobile/features/assistant/domain/repositories/assistant_repository.dart';
+import 'package:finance_app_mobile/features/assistant/domain/services/voice_input_service.dart';
 import 'package:finance_app_mobile/features/expenses/domain/entities/expense.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -99,3 +100,62 @@ AssistantReply reply(
   pendingAction: pending,
   quota: quota,
 );
+
+/// Voz de mentira: o teste combina o que acontece e dispara as frases.
+class FakeVoiceInputService implements VoiceInputService {
+  @override
+  bool isSupported = true;
+
+  /// Se não for nulo, `start` falha com esse motivo.
+  VoiceInputIssue? startFailure;
+
+  void Function(String words)? onWords;
+  void Function(VoiceInputIssue? issue)? onDone;
+
+  int starts = 0;
+  int stops = 0;
+  int cancels = 0;
+  int settingsOpened = 0;
+  bool listening = false;
+
+  @override
+  Future<VoiceInputIssue?> start({
+    required void Function(String words) onWords,
+    required void Function(VoiceInputIssue? issue) onDone,
+  }) async {
+    starts++;
+    if (startFailure != null) return startFailure;
+    this.onWords = onWords;
+    this.onDone = onDone;
+    listening = true;
+    return null;
+  }
+
+  /// O que o usuário falou (reconhecimento parcial).
+  void say(String words) => onWords?.call(words);
+
+  /// O sistema terminou a escuta sozinho (silêncio, tempo máximo, erro).
+  void finish([VoiceInputIssue? issue]) {
+    listening = false;
+    onDone?.call(issue);
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    if (!listening) return;
+    listening = false;
+    onDone?.call(null);
+  }
+
+  @override
+  Future<void> cancel() async {
+    cancels++;
+    listening = false;
+    onWords = null;
+    onDone = null;
+  }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+}
