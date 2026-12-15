@@ -6,7 +6,9 @@ import 'assistant_error_card.dart';
 import 'assistant_expense_card.dart';
 import 'assistant_quota_counter.dart';
 import 'assistant_view_models.dart';
+import 'assistant_voice_notice.dart';
 import 'assistant_welcome.dart';
+import '../../domain/services/voice_input_service.dart';
 
 /// Tamanho máximo de uma mensagem para o Timão (limite da API).
 const assistantMaxMessageLength = 2000;
@@ -25,9 +27,11 @@ const assistantMaxMessageLength = 2000;
 /// * Cota esgotada ([quota] sem mensagens ou [error] `quotaExceeded`) e plano
 ///   sem o Timão (`featureNotInPlan`) escondem o campo de texto: só sobram as
 ///   saídas do aviso.
-/// * Anexar imagem e microfone são da fase 2: ficam escondidos; com
-///   [showAttachButton]/[showMicButton] aparecem, desligados enquanto
-///   [onAttach]/[onMic] forem nulos.
+/// * Enviar fecha o teclado (a conversa fica à vista).
+/// * Anexar imagem é da fase 2 (escondido). O microfone aparece com
+///   [showMicButton] no lugar do enviar, com o campo vazio; ouvindo
+///   ([isListening]) ele vira "parar" e fica no lugar mesmo com o texto
+///   falado aparecendo no campo. [voiceIssue] mostra o aviso de voz.
 class AssistantChatSheet extends StatefulWidget {
   /// Conversa, do mais antigo ao mais novo.
   final List<AssistantChatItem> items;
@@ -74,6 +78,15 @@ class AssistantChatSheet extends StatefulWidget {
   /// Microfone gravando (o botão vira "parar").
   final bool isListening;
 
+  /// Por que a voz falhou; `null` = sem aviso de voz.
+  final VoiceInputIssue? voiceIssue;
+
+  /// "Abrir configurações" do aviso de microfone bloqueado.
+  final VoidCallback? onVoiceOpenSettings;
+
+  /// Fecha o aviso de voz.
+  final VoidCallback? onVoiceDismiss;
+
   const AssistantChatSheet({
     super.key,
     required this.items,
@@ -94,16 +107,23 @@ class AssistantChatSheet extends StatefulWidget {
     this.onAttach,
     this.onMic,
     this.isListening = false,
+    this.voiceIssue,
+    this.onVoiceOpenSettings,
+    this.onVoiceDismiss,
   });
 
   @override
   State<AssistantChatSheet> createState() => _AssistantChatSheetState();
 }
 
-class _AssistantChatSheetState extends State<AssistantChatSheet> {
+class _AssistantChatSheetState extends State<AssistantChatSheet>
+    with WidgetsBindingObserver {
   TextEditingController? _ownController;
   final _scrollController = ScrollController();
   final _focusNode = FocusNode();
+
+  /// Acabou de enviar: o teclado está fechando e a lista precisa voltar ao fim.
+  bool _followKeyboard = false;
 
   TextEditingController get _controller =>
       widget.controller ?? (_ownController ??= TextEditingController());
@@ -124,6 +144,24 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeMetrics() {
+    // O teclado muda a altura da área da lista: depois de enviar, mantém a
+    // última mensagem à vista até ele terminar de fechar.
+    if (!_followKeyboard || !mounted) return;
+    _scrollToBottom();
+    final keyboard = MediaQueryData.fromView(
+      View.of(context),
+    ).viewInsets.bottom;
+    if (keyboard == 0) _followKeyboard = false;
+  }
+
+  @override
   void didUpdateWidget(covariant AssistantChatSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.items.length != widget.items.length ||
@@ -135,6 +173,7 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ownController?.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
@@ -146,6 +185,12 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
     if (text.isEmpty || widget.isThinking) return;
     _controller.clear();
     widget.onSend(text);
+    // Esconde o teclado para a conversa ficar à vista. Vale para o botão e
+    // para a tecla de enviar do teclado.
+    _followKeyboard = true;
+    _focusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+    _scrollToBottom();
   }
 
   void _useSuggestion(String text) {
@@ -210,6 +255,12 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
               const Divider(height: 1),
             ],
             Expanded(child: _buildList(error)),
+            if (!blocked && widget.voiceIssue != null)
+              AssistantVoiceNotice(
+                issue: widget.voiceIssue!,
+                onOpenSettings: widget.onVoiceOpenSettings,
+                onDismiss: widget.onVoiceDismiss,
+              ),
             if (!blocked) _buildInputBar(),
           ],
         ),
@@ -275,7 +326,9 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
     return LemeChatInputBar(
       controller: _controller,
       focusNode: _focusNode,
-      hintText: 'Pergunte ou registre um gasto…',
+      hintText: widget.isListening
+          ? 'Ouvindo… fale agora'
+          : 'Pergunte ou registre um gasto…',
       semanticLabel: 'Mensagem para o Timão',
       onSend: _send,
       sending: widget.isThinking,
@@ -291,6 +344,7 @@ class _AssistantChatSheetState extends State<AssistantChatSheet> {
             onPressed: widget.isThinking ? null : widget.onAttach,
           ),
       ],
+      pinWhenEmpty: widget.isListening,
       whenEmpty: widget.showMicButton
           ? _RoundIconButton(
               icon: widget.isListening

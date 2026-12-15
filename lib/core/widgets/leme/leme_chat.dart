@@ -173,6 +173,10 @@ class LemeChatInputBar extends StatelessWidget {
   /// Aparece no lugar do enviar enquanto o campo está vazio (microfone).
   final Widget? whenEmpty;
 
+  /// `true`: [whenEmpty] fica no lugar do enviar mesmo com texto no campo (o
+  /// botão "parar" do microfone, enquanto o texto falado vai aparecendo).
+  final bool pinWhenEmpty;
+
   /// Limite de caracteres da mensagem; `null` = sem limite.
   final int? maxLength;
 
@@ -191,6 +195,7 @@ class LemeChatInputBar extends StatelessWidget {
     this.sendNeedsText = false,
     this.leading = const [],
     this.whenEmpty,
+    this.pinWhenEmpty = false,
     this.maxLength,
     this.semanticLabel,
     this.focusNode,
@@ -235,7 +240,9 @@ class LemeChatInputBar extends StatelessWidget {
             listenable: controller,
             builder: (context, _) {
               final empty = controller.text.trim().isEmpty;
-              if (empty && whenEmpty != null) return whenEmpty!;
+              if ((empty || pinWhenEmpty) && whenEmpty != null) {
+                return whenEmpty!;
+              }
               return _SendButton(
                 onPressed: sending || (sendNeedsText && empty) ? null : onSend,
               );
