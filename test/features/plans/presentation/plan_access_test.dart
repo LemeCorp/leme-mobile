@@ -169,6 +169,23 @@ void main() {
     expect(find.text('Até 1 no Grátis'), findsOneWidget);
   });
 
+  testWidgets('Timão Agente fora de todos os planos mostra o convite genérico', (
+    tester,
+  ) async {
+    repository.userPlan = catalogFree;
+
+    await tapProbe(
+      tester,
+      (context) => ensurePlanAccess(context, PlanGate.aiAssistant),
+    );
+
+    expect(find.text('Recurso fora do seu plano'), findsOneWidget);
+    expect(
+      find.text('Timão Agente não faz parte do plano Grátis.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('abaixo do limite segue sem convite', (tester) async {
     repository.userPlan = catalogPlus;
 

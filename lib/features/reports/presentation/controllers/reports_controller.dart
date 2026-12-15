@@ -34,6 +34,7 @@ class ReportsController extends ChangeNotifier {
   ReportsStatus _status = ReportsStatus.initial;
   bool _isGeneratingAi = false;
   String? _errorMessage;
+  bool _aiBlockedByPlan = false;
 
   List<ChartPaymentMethod>? _paymentMethods;
   List<ChartCategory>? _categories;
@@ -58,6 +59,9 @@ class ReportsController extends ChangeNotifier {
   ReportsStatus get status => _status;
   bool get isGeneratingAi => _isGeneratingAi;
   String? get errorMessage => _errorMessage;
+
+  /// A última pergunta ao Timão foi recusada porque o plano não inclui a IA.
+  bool get aiBlockedByPlan => _aiBlockedByPlan;
   List<ChartPaymentMethod>? get paymentMethods => _paymentMethods;
   List<ChartCategory>? get categories => _categories;
   ChartHighestMonth? get highestMonth => _highestMonth;
@@ -168,6 +172,7 @@ class ReportsController extends ChangeNotifier {
     required bool includeReportsData,
   }) async {
     _isGeneratingAi = true;
+    _aiBlockedByPlan = false;
     notifyListeners();
 
     final prompt = StringBuffer()
@@ -201,6 +206,7 @@ class ReportsController extends ChangeNotifier {
     return result.fold(
       (error) {
         _errorMessage = error;
+        _aiBlockedByPlan = error == aiFeatureNotInPlanMessage;
         return null;
       },
       (response) => response,

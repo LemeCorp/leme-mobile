@@ -8,6 +8,7 @@ import '../../../../core/formatters/display_formatters.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/color_utils.dart';
 import '../../../../core/widgets/leme/leme.dart';
+import '../../../assistant/domain/entities/assistant_draft.dart';
 import '../../../cards/domain/entities/card.dart';
 import '../../../cards/domain/usecases/get_cards_usecase.dart';
 import '../../../fixed_expenses/domain/entities/fixed_expense.dart';
@@ -19,16 +20,22 @@ import '../controllers/expense_controller.dart';
 /// Formulário de despesa: cria uma despesa avulsa, cria uma despesa fixa
 /// (interruptor "Despesa fixa") ou edita uma despesa avulsa ([expense]) ou
 /// fixa ([fixedExpense]) existente. Fecha com `true` quando salva.
+///
+/// Com [draft] (a proposta do Timão Agente) o formulário só revisa: abre
+/// preenchido e, em vez de gravar, fecha devolvendo o [AssistantDraft] com as
+/// correções; quem grava é a confirmação do Timão.
 class ExpenseFormSheet extends StatefulWidget {
   final Expense? expense;
   final FixedExpense? fixedExpense;
   final bool initialFixed;
+  final AssistantDraft? draft;
 
   const ExpenseFormSheet({
     super.key,
     this.expense,
     this.fixedExpense,
     this.initialFixed = false,
+    this.draft,
   });
 
   @override
@@ -51,6 +58,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
   String? _cardId;
   bool _cardsLoading = false;
 
+  bool get _isDraft => widget.draft != null;
   bool get _isEditFixed => widget.fixedExpense != null;
   bool get _isEdit => widget.expense != null || _isEditFixed;
   bool get _isCredit => _paymentMethod == 'CREDIT_CARD';
@@ -64,8 +72,23 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
       _loadExpense();
     } else {
       if (_isEditFixed) _fillFixedExpense(widget.fixedExpense!);
+      if (_isDraft) _fillDraft(widget.draft!);
       _loadCards();
     }
+  }
+
+  void _fillDraft(AssistantDraft draft) {
+    _descriptionController.text = draft.description ?? '';
+    final value = draft.value;
+    if (value != null && value > 0) {
+      _valueController.text = CurrencyInputFormatter.format(value);
+    }
+    _category = draft.category ?? _category;
+    _paymentMethod = draft.paymentMethod ?? _paymentMethod;
+    _cardId = draft.cardId;
+    _installmentsController.text = (draft.installments ?? 1).toString();
+    final date = draft.date;
+    _date = (date == null ? null : parseApiDate(date)) ?? _date;
   }
 
   void _fillFixedExpense(FixedExpense expense) {
@@ -144,7 +167,13 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
 
   Future<void> _selectDate() async {
     final now = DateTime.now();
-    final lastDate = _fixed ? DateTime(now.year + 1, 12, 31) : now;
+    // A API aceita lançar até 366 dias à frente; o formulário só chega a hoje,
+    // mas a proposta do Timão pode vir com uma data futura.
+    final lastDate = _fixed
+        ? DateTime(now.year + 1, 12, 31)
+        : _isDraft
+        ? now.add(const Duration(days: 366))
+        : now;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date.isAfter(lastDate) ? lastDate : _date,
@@ -171,11 +200,29 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
       return;
     }
 
-    setState(() => _saving = true);
-
     final value = CurrencyInputFormatter.parse(_valueController.text);
     final description = _descriptionController.text.trim();
     final cardId = _isCredit ? _cardId : null;
+
+    if (_isDraft) {
+      Navigator.pop(
+        context,
+        AssistantDraft(
+          description: description,
+          value: value,
+          category: _category,
+          paymentMethod: _paymentMethod,
+          cardId: cardId,
+          installments: _isCredit
+              ? int.tryParse(_installmentsController.text) ?? 1
+              : null,
+          date: _date.toIso8601String().split('T').first,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
 
     String? error;
@@ -258,6 +305,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
   }
 
   String get _title {
+    if (_isDraft) return 'Revisar despesa';
     if (_isEditFixed) return 'Editar despesa fixa';
     if (_isEdit) return 'Editar despesa';
     return _fixed ? 'Nova despesa fixa' : 'Nova despesa';
@@ -278,7 +326,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
     return LemeSheet(
       title: _title,
       footer: LemePrimaryButton(
-        label: _isEdit
+        label: _isDraft
+            ? 'Usar estes dados'
+            : _isEdit
             ? 'Salvar alterações'
             : _fixed
             ? 'Adicionar despesa fixa'
@@ -379,7 +429,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
                   : formatRelativeDate(_date),
               onTap: _selectDate,
             ),
-            if (!_isEdit) ...[
+            if (!_isEdit && !_isDraft) ...[
               const SizedBox(height: 18),
               LemeSwitchRow(
                 title: 'Despesa fixa',

@@ -20,6 +20,21 @@ Future<T?> showLemeSheet<T>(
   );
 }
 
+/// Faz as [LemeSheet] abaixo dele desenharem só o miolo (conteúdo e rodapé),
+/// sem alça, título, fundo nem folga do teclado. Quem o usa desenha uma única
+/// moldura e troca o miolo por dentro, sem fechar e abrir outra sheet (como o
+/// "+" que alterna Manual | Timão). O rodapé perde a folga de baixo: a
+/// moldura já a dá.
+class LemeSheetEmbed extends InheritedWidget {
+  const LemeSheetEmbed({super.key, required super.child});
+
+  static bool isActive(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<LemeSheetEmbed>() != null;
+
+  @override
+  bool updateShouldNotify(LemeSheetEmbed oldWidget) => false;
+}
+
 /// Estrutura das sheets: alça, título com botão de fechar, conteúdo rolável e
 /// rodapé fixo (botão principal). Campos internos usam fundo carvão. No iOS
 /// a sheet flutua afastada das bordas, em vidro.
@@ -45,6 +60,8 @@ class LemeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (LemeSheetEmbed.isActive(context)) return _buildEmbedded();
+
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
     final glass = LiquidGlass.enabled;
@@ -145,6 +162,26 @@ class LemeSheet extends StatelessWidget {
             : EdgeInsets.only(bottom: keyboard),
         child: surface,
       ),
+    );
+  }
+
+  /// Miolo sem moldura (veja [LemeSheetEmbed]).
+  Widget _buildEmbedded() {
+    final body = Padding(padding: contentPadding, child: child);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (scrollable)
+          Flexible(child: SingleChildScrollView(child: body))
+        else
+          Flexible(child: body),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            child: footer,
+          ),
+      ],
     );
   }
 }

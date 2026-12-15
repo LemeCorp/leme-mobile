@@ -16,6 +16,11 @@ abstract final class TelemetryEvents {
 
   /// Trava de plano exibida: `feature` é o código do recurso (`MAX_CARDS`).
   static const paywallShown = 'paywall_shown';
+
+  /// Conversa com o Timão Agente aberta. Sem conteúdo: o backend registra os
+  /// demais passos do Timão (`assistant_*`) por conta própria e recusa esses
+  /// nomes vindos do app.
+  static const assistantOpened = 'assistant_opened';
 }
 
 /// Abas da home, com o nome que o ADM entende.
