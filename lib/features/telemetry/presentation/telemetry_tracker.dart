@@ -150,6 +150,9 @@ class TelemetryTracker with WidgetsBindingObserver {
     track(TelemetryEvents.paywallShown, properties: {'feature': feature});
   }
 
+  /// A conversa com o Timão Agente foi aberta (sem nada do que se digita).
+  void assistantOpened() => track(TelemetryEvents.assistantOpened);
+
   /// Envia o que está na fila. Quem chama pode esperar (antes de sair da
   /// conta, para os eventos irem com o token certo) ou ignorar o resultado.
   Future<void> flush() {

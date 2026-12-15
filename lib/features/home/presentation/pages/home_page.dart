@@ -9,6 +9,9 @@ import '../../../../core/widgets/leme/leme.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../main.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../assistant/domain/services/assistant_entry_preference.dart';
+import '../../../assistant/presentation/widgets/assistant_add_sheet.dart';
+import '../../../assistant/presentation/widgets/assistant_widgets.dart';
 import '../../../cards/presentation/pages/cards_page.dart';
 import '../../../expenses/presentation/widgets/expense_form_sheet.dart';
 import '../../../fixed_expenses/presentation/pages/fixed_expenses_page.dart';
@@ -42,6 +45,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
   final _planAccess = GetIt.instance<PlanAccessController>();
   final _openFinanceSync = GetIt.instance<OpenFinanceAutoSync>();
   final _push = GetIt.instance<PushNotificationsController>();
+  final _entryPreference = GetIt.instance<AssistantEntryPreference>();
   StreamSubscription<PushNotice>? _pushNotices;
   int _selectedIndex = 0;
   int _selectedMonth = DateTime.now().month;
@@ -157,14 +161,41 @@ class _HomePageState extends State<HomePage> with RouteAware {
     _reload();
   }
 
+  /// "+": abre a sheet de lançamento já na última escolha (Manual por padrão).
+  /// A chave Manual | Timão no cabeçalho troca de tela sem fechar a sheet. Se o
+  /// plano deixou de incluir o Timão, abre no Manual e o lado do Timão mostra
+  /// um cadeado (tocar nele abre o convite do plano).
   Future<void> _onAddExpense() async {
-    if (!await ensurePlanAccess(context, PlanGate.manualExpenses)) return;
+    var mode = await _entryPreference.read() ?? AssistantEntryMode.manual;
     if (!mounted) return;
-    final saved = await showLemeSheet<bool>(
+    if (!_planAccess.isLoaded) await _planAccess.load();
+    if (!mounted) return;
+    final locked = !_planAccess.canUse(PlanGate.aiAssistant);
+    if (locked) mode = AssistantEntryMode.manual;
+
+    if (!await _ensureModeAccess(mode)) return;
+    if (!mounted) return;
+    final saved = await showAssistantAddSheet(
       context,
-      builder: (_) => const ExpenseFormSheet(),
+      initialMode: mode,
+      assistantLocked: locked,
+      ensureAccess: _ensureModeAccess,
+      onModeChanged: _entryPreference.save,
+      onExpenseCreated: _reload,
     );
     if (saved == true) _reload();
+  }
+
+  /// Confere a trava da tela escolhida: lançamento manual (`manualExpenses`) ou
+  /// Timão Agente (`aiAssistant`). Sem o recurso no plano, mostra o convite.
+  Future<bool> _ensureModeAccess(AssistantEntryMode mode) {
+    if (!mounted) return Future.value(false);
+    return ensurePlanAccess(
+      context,
+      mode == AssistantEntryMode.assistant
+          ? PlanGate.aiAssistant
+          : PlanGate.manualExpenses,
+    );
   }
 
   Future<void> _onEditExpense(Expense expense) async {
@@ -179,7 +210,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     final installments = expense.installments ?? 1;
     final message = installments > 1
         ? '"${expense.description}" é parcelada em ${installments}x. '
-            'Todas as parcelas serão excluídas.'
+              'Todas as parcelas serão excluídas.'
         : '"${expense.description}" será removida dos seus gastos.';
 
     final confirmed = await showLemeConfirmDialog(
@@ -248,7 +279,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
         return const CardsPage();
       case 3:
         return FixedExpensesPage(
-          monthlyIncome: _controller.salaryCycle?.monthlyIncome ??
+          monthlyIncome:
+              _controller.salaryCycle?.monthlyIncome ??
               _controller.summary?.monthlyIncome,
           onChanged: _reload,
         );
@@ -269,7 +301,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
   }
 
   Widget _buildHomeContent(double bottomInset) {
-    final hasData = _controller.summary != null || _controller.salaryCycle != null;
+    final hasData =
+        _controller.summary != null || _controller.salaryCycle != null;
 
     if (_controller.status == HomeStatus.loading && !hasData) {
       return Column(
@@ -326,7 +359,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
                 title: _isCurrentMonth
                     ? 'Gastos do mês'
                     : 'Gastos de ${monthName(_selectedMonth)}'
-                        '${_selectedYear == DateTime.now().year ? '' : ' de $_selectedYear'}',
+                          '${_selectedYear == DateTime.now().year ? '' : ' de $_selectedYear'}',
                 trailing: LemeOutlineIconButton(
                   icon: Icons.tune_rounded,
                   tooltip: _hasFilters ? 'Filtros (ativos)' : 'Filtrar gastos',
@@ -404,7 +437,9 @@ class _HomePageState extends State<HomePage> with RouteAware {
       expenses = expenses.where((e) => e.kind == _selectedKind).toList();
     }
     if (_selectedCategory != null) {
-      expenses = expenses.where((e) => e.category == _selectedCategory).toList();
+      expenses = expenses
+          .where((e) => e.category == _selectedCategory)
+          .toList();
     }
     if (_selectedPaymentMethod != null) {
       expenses = expenses

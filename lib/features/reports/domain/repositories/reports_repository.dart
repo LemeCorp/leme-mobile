@@ -8,6 +8,12 @@ import '../entities/chart_monthly_trend.dart';
 import '../entities/chart_payment_method.dart';
 import '../entities/chart_top_expense.dart';
 
+/// Resposta da API (403 `FEATURE_NOT_IN_PLAN`) quando o plano do usuário não
+/// inclui a IA do Analista: o app mostra o convite padrão de plano.
+const aiFeatureNotInPlanMessage =
+    'A Inteligência Financeira com IA não faz parte do seu plano. '
+    'Veja os planos para liberar.';
+
 abstract class ReportsRepository {
   Future<Either<String, List<ChartPaymentMethod>>> getPaymentMethods({int? year, int? month});
   Future<Either<String, List<ChartCategory>>> getCategories({int? year, int? month});

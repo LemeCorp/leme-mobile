@@ -6,6 +6,7 @@ enum PlanFeatureCode {
   basicReports('BASIC_REPORTS'),
   bankSync('BANK_SYNC'),
   aiInsights('AI_INSIGHTS'),
+  aiAssistant('AI_ASSISTANT'),
   advancedReports('ADVANCED_REPORTS'),
   patrimonyTracking('PATRIMONY_TRACKING'),
   prioritySupport('PRIORITY_SUPPORT'),
@@ -45,6 +46,7 @@ class PlanFeature extends Equatable {
 
   bool get isMaxCards => featureCode == PlanFeatureCode.maxCards;
   bool get isAiInsights => featureCode == PlanFeatureCode.aiInsights;
+  bool get isAiAssistant => featureCode == PlanFeatureCode.aiAssistant;
   bool get isBankSync => featureCode == PlanFeatureCode.bankSync;
 
   @override

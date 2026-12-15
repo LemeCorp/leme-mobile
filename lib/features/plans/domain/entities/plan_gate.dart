@@ -31,6 +31,13 @@ enum PlanGate {
     [PlanFeatureCode.aiInsights],
   ),
 
+  /// Timão Agente: o assistente do "+" que cadastra e consulta as despesas do
+  /// usuário por conversa. A feature tem cota mensal de mensagens (`limit`).
+  aiAssistant(
+    'Timão Agente',
+    [PlanFeatureCode.aiAssistant],
+  ),
+
   /// Tela Patrimônio (entrada em Configurações).
   patrimony(
     'Acompanhamento patrimonial',

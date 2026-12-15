@@ -26,7 +26,9 @@ ADM (leme-adm) ─▶ finance-app-ws ─▶ GET /plans           catálogo: plan
   e `limit` (int ou `null`).
 - **Trava (`PlanGate`)**: recurso do app que depende do plano, com a lista de
   feature codes que o liberam. Basta uma delas para liberar.
-- **Limite**: feature de quantidade. Hoje só existe `MAX_CARDS`.
+- **Limite**: feature de quantidade. Hoje só existe `MAX_CARDS`. O
+  `AI_ASSISTANT` (Timão Agente) também tem `limit` (mensagens por mês), mas a
+  cota é contada e imposta pelo servidor (veja a seção 3).
 
 ## 2. Regras
 
@@ -63,7 +65,9 @@ ADM (leme-adm) ─▶ finance-app-ws ─▶ GET /plans           catálogo: plan
 | Trava | App | Backend |
 |---|---|---|
 | `MAX_CARDS` | `ensurePlanLimit` | `card.service.ts` → `403 PLAN_LIMIT_REACHED` |
-| Demais travas | Sim | **Não.** Relatórios, IA (`POST /ai/generate` e `POST /users/:id/budget/suggestion`) e patrimônio não conferem o plano. A sugestão do planejamento só tem o limite de 10 usos por ciclo (`429 AI_LIMIT_REACHED`) |
+| `AI_INSIGHTS` | `ensurePlanAccess` | `POST /ai/generate` → `403 FEATURE_NOT_IN_PLAN`. O Analista trata esse código com o convite padrão de plano |
+| `AI_ASSISTANT` | `ensurePlanAccess` ao abrir o Timão | Todas as rotas `/users/:id/assistant/*` → `403 FEATURE_NOT_IN_PLAN`; cota mensal (`limit` da ligação) → `429 QUOTA_EXCEEDED`. **O servidor decide**: o app só antecipa a UI |
+| Demais travas | Sim | **Não.** Relatórios e patrimônio não conferem o plano. A sugestão do planejamento (`POST /users/:id/budget/suggestion`) só tem o limite de 10 usos por ciclo (`429 AI_LIMIT_REACHED`) |
 
 As travas que só existem no app podem ser contornadas por quem chamar a API
 direto. Para fechar de verdade, replique a regra no `finance-app-ws` com
@@ -80,6 +84,7 @@ Registro: [`plan_gate.dart`](../lib/features/plans/domain/entities/plan_gate.dar
 | `PlanGate.basicReports` | `BASIC_REPORTS` **ou** `ADVANCED_REPORTS` | `reports_page.dart` `_buildBody` | A aba mostra o estado bloqueado com "Ver planos" e esconde o seletor de ano |
 | `PlanGate.advancedReports` | `ADVANCED_REPORTS` | `reports_page.dart`, card "Ciclos salariais" | `LockedReportCard` com selo do plano; o toque abre o convite |
 | `PlanGate.aiInsights` | `AI_INSIGHTS` | `reports_page.dart` `_onOpenAi` (Timão); `budget_editor_page.dart` `_onSuggest` ("Sugerir com IA") | Convite ao tocar no botão do Timão; selo com o plano em "Sugerir com IA", e o toque abre o convite. O planejamento manual fica livre em todos os planos |
+| `PlanGate.aiAssistant` | `AI_ASSISTANT` | `home_page.dart` `_onAddExpense` / `_ensureModeAccess` (botão +, chave Manual \| Timão); `assistant_add_sheet.dart`; `assistant_chat_host.dart` (cota e plano vindos da API) | O + abre direto na última escolha (Manual na primeira vez). No topo do sheet há uma chave com o ícone do timão e as estrelinhas; com o plano sem o Timão ela mostra um cadeado e o toque abre o convite, sem trocar de lado. Cota esgotada: o chat mostra "Você usou X de X" com **Usar formulário** / **Ver planos**. Se a escolha salva era Timão e a trava fechou, o + abre no formulário. O formulário manual segue pela trava `manualExpenses` |
 | `PlanGate.patrimony` | `PATRIMONY_TRACKING` | `settings_page.dart` `_openPatrimony` | Selo com o plano no item; o toque abre o convite |
 | Limite de cartões | `MAX_CARDS.limit` | `cards_page.dart` `_openForm` | Convite "Você chegou ao limite do X" |
 
@@ -107,9 +112,15 @@ Features sem trava no app:
 | `BANK_SYNC` | ❌ | ✅ | ✅ |
 | `PATRIMONY_TRACKING` | — | ❌ | ✅ |
 | `AI_INSIGHTS` | — | ❌ | ✅ |
+| `AI_ASSISTANT` | — | — | — |
 | `PRIORITY_SUPPORT` | — | — | ✅ |
 
 ✅ ligada e incluída · ❌ ligada com `included: false` · — não ligada
+
+> `AI_ASSISTANT` (Timão Agente) já existe no catálogo do ADM, mas ainda **não
+> está ligada a nenhum plano** (retrato de 03/11/2026 não a traz). Até o ADM
+> ligá-la a um plano, todos veem o Timão bloqueado com o convite. Ao ligar,
+> siga o caso C: atualize `catalog_snapshot.dart` e a matriz abaixo.
 
 Travas resultantes (a mesma matriz de
 [`plan_gate_test.dart`](../test/features/plans/domain/plan_gate_test.dart)):
@@ -120,6 +131,7 @@ Travas resultantes (a mesma matriz de
 | `basicReports` | ✅ | ✅ | ✅ |
 | `advancedReports` | 🔒 | ✅ | ✅ |
 | `aiInsights` | 🔒 | 🔒 | ✅ |
+| `aiAssistant` | 🔒 | 🔒 | 🔒 |
 | `patrimony` | 🔒 | 🔒 | ✅ |
 | Cartões | até 1 | até 3 | ilimitado |
 
@@ -168,7 +180,8 @@ Nenhum código muda.
 1. Em [`plan_feature.dart`](../lib/features/plans/domain/entities/plan_feature.dart),
    adicione o valor em `PlanFeatureCode` com o `code` **exato** do ADM.
 2. Em [`plan_gate.dart`](../lib/features/plans/domain/entities/plan_gate.dart),
-   adicione o `PlanGate` com `label` (nome de reserva) e `unlockedBy`.
+   adicione o `PlanGate` com `label` (nome de reserva) e `unlockedBy`. Exemplo
+   real: `PlanGate.aiAssistant` (`AI_ASSISTANT`, Timão Agente).
 3. Aplique a trava na UI:
    - **Ação** (abrir tela, sheet, botão):
      ```dart
@@ -199,6 +212,9 @@ Nenhum código muda.
    );
    if (!allowed || !mounted) return;
    ```
+   Para um limite imposto só pelo servidor (como a cota do Timão), o app não
+   conta o uso: ele lê `GET /users/:id/assistant/quota` e trata o
+   `429 QUOTA_EXCEEDED` na própria tela, sem `ensurePlanLimit`.
 3. Se a comparação de planos deve mostrar ganho ou perda desse limite, ajuste
    [`plan_comparison.dart`](../lib/features/plans/domain/entities/plan_comparison.dart),
    que hoje trata só `MAX_CARDS`.
@@ -249,6 +265,8 @@ porque a vitrine mostra `feature.name` de qualquer jeito. Registre-a na tabela
 | `lib/features/plans/presentation/widgets/plan_upgrade_sheet.dart` | Convite para assinar (tela 01) |
 | `lib/features/plans/presentation/widgets/plan_lock_pill.dart` | Selo com cadeado e o plano que libera |
 | `lib/features/reports/presentation/widgets/locked_report_card.dart` | Card de relatório bloqueado |
+| `lib/features/assistant/` | Timão Agente: cliente da API, controller do chat, cota e preferência do + |
+| `test/features/assistant/` | Cliente, casos de uso, controller, formulário em modo rascunho, preferência, chave Manual \| Timão e o sheet do + |
 | `lib/features/plans/domain/entities/plan_comparison.dart` | Ganhos e perdas na troca de plano (usa `limitOf`) |
 | `test/features/plans/catalog_snapshot.dart` | Retrato do `/plans` |
 | `test/features/plans/domain/plan_gate_test.dart` | Matriz de travas e regras de leitura |

@@ -209,6 +209,26 @@ void main() {
     });
   });
 
+  group('Timão Agente', () {
+    test('assistant_opened vai sem propriedades (nada do que se digita)', () async {
+      tracker.assistantOpened();
+      await tracker.flush();
+
+      final event = repository.sent.single.events.single;
+      expect(event.name, 'assistant_opened');
+      expect(event.properties, isEmpty);
+    });
+
+    test('paywall do Timão leva AI_ASSISTANT', () async {
+      tracker.paywallShown('AI_ASSISTANT');
+      await tracker.flush();
+
+      final event = repository.sent.single.events.single;
+      expect(event.name, 'paywall_shown');
+      expect(event.properties, {'feature': 'AI_ASSISTANT'});
+    });
+  });
+
   group('ciclo de vida', () {
     test('ir para o segundo plano envia a fila', () async {
       tracker.track(TelemetryEvents.appOpen);
