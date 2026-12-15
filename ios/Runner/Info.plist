@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>O Leme usa o Face ID para confirmar que é você ao abrir o app.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>O Leme usa o microfone para você falar com o Timão em vez de digitar. O Leme não recebe nem guarda o áudio, só o texto que você decidir enviar.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>O Leme usa o reconhecimento de fala do seu iPhone para transformar sua voz em texto no chat do Timão. O reconhecimento é feito no próprio aparelho.</string>
 	<key>FirebaseMessagingInstallationIdEnabled</key>
 	<true/>
 	<key>UIBackgroundModes</key>
