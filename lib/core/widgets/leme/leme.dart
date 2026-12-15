@@ -1,4 +1,5 @@
 export 'leme_buttons.dart';
+export 'leme_chat.dart';
 export 'leme_feedback.dart';
 export 'leme_glass.dart';
 export 'leme_headers.dart';

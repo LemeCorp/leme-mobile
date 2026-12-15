@@ -28,7 +28,9 @@ void main() {
         PlanGate.basicReports,
         PlanGate.advancedReports,
       },
-      catalogPro: PlanGate.values.toSet(),
+      // O Timão Agente (AI_ASSISTANT) está no catálogo mas em nenhum plano
+      // ainda: até o ADM ligar a feature num plano, ninguém o libera.
+      catalogPro: PlanGate.values.toSet()..remove(PlanGate.aiAssistant),
     };
 
     for (final MapEntry(key: plan, value: unlocked) in expected.entries) {
@@ -47,6 +49,38 @@ void main() {
       expect(catalogFree.limitOf(PlanFeatureCode.maxCards), 1);
       expect(catalogPlus.limitOf(PlanFeatureCode.maxCards), 3);
       expect(catalogPro.limitOf(PlanFeatureCode.maxCards), isNull);
+    });
+  });
+
+  group('Timão Agente', () {
+    test('a trava é liberada só pela feature AI_ASSISTANT', () {
+      expect(PlanGate.aiAssistant.unlockedBy, [PlanFeatureCode.aiAssistant]);
+      expect(PlanFeatureCode.fromString('AI_ASSISTANT'),
+          PlanFeatureCode.aiAssistant);
+    });
+
+    test('plano com AI_ASSISTANT incluído libera, sem ela barra', () {
+      final with_ = _planWith([feature('AI_ASSISTANT', 'Timão Agente', limit: 30)]);
+      final without = _planWith([
+        feature('AI_ASSISTANT', 'Timão Agente', included: false),
+      ]);
+      expect(with_.unlocks(PlanGate.aiAssistant), isTrue);
+      expect(without.unlocks(PlanGate.aiAssistant), isFalse);
+      expect(_planWith([]).unlocks(PlanGate.aiAssistant), isFalse);
+    });
+
+    test('AI_ASSISTANT não libera a IA do Analista, nem o contrário', () {
+      final assistantOnly = _planWith([feature('AI_ASSISTANT', 'Timão Agente')]);
+      final insightsOnly = _planWith([feature('AI_INSIGHTS', 'IA')]);
+      expect(assistantOnly.unlocks(PlanGate.aiInsights), isFalse);
+      expect(insightsOnly.unlocks(PlanGate.aiAssistant), isFalse);
+    });
+
+    test('limit é a cota mensal de mensagens (nulo = ilimitado)', () {
+      final limited = _planWith([feature('AI_ASSISTANT', 'Timão', limit: 30)]);
+      final unlimited = _planWith([feature('AI_ASSISTANT', 'Timão')]);
+      expect(limited.limitOf(PlanFeatureCode.aiAssistant), 30);
+      expect(unlimited.limitOf(PlanFeatureCode.aiAssistant), isNull);
     });
   });
 

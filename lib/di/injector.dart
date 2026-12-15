@@ -104,6 +104,12 @@ import 'package:finance_app_mobile/features/loans/domain/usecases/delete_loan_us
 import 'package:finance_app_mobile/features/loans/domain/usecases/get_loans_usecase.dart';
 import 'package:finance_app_mobile/features/loans/domain/usecases/update_loan_usecase.dart';
 import 'package:finance_app_mobile/features/loans/presentation/controllers/loans_controller.dart';
+import 'package:finance_app_mobile/features/assistant/data/datasources/assistant_remote_datasource.dart';
+import 'package:finance_app_mobile/features/assistant/data/repositories/assistant_repository_impl.dart';
+import 'package:finance_app_mobile/features/assistant/domain/repositories/assistant_repository.dart';
+import 'package:finance_app_mobile/features/assistant/domain/services/assistant_entry_preference.dart';
+import 'package:finance_app_mobile/features/assistant/domain/usecases/assistant_usecases.dart';
+import 'package:finance_app_mobile/features/assistant/presentation/controllers/assistant_controller.dart';
 import 'package:finance_app_mobile/features/plans/data/datasources/plan_remote_datasource.dart';
 import 'package:finance_app_mobile/features/plans/data/repositories/plan_repository_impl.dart';
 import 'package:finance_app_mobile/features/plans/domain/repositories/plan_repository.dart';
@@ -702,6 +708,58 @@ Future<void> initializeDependencies() async {
       () => BudgetEditorController(
         injector<SaveBudgetUseCase>(),
         injector<SuggestBudgetUseCase>(),
+      ),
+    );
+  }
+
+  // Assistant (Timão Agente) Dependencies
+  if (!injector.isRegistered<AssistantRemoteDataSource>()) {
+    injector.registerLazySingleton<AssistantRemoteDataSource>(
+      () => AssistantRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<AssistantRepository>()) {
+    injector.registerLazySingleton<AssistantRepository>(
+      () => AssistantRepositoryImpl(injector<AssistantRemoteDataSource>()),
+    );
+  }
+  if (!injector.isRegistered<SendAssistantMessageUseCase>()) {
+    injector.registerLazySingleton<SendAssistantMessageUseCase>(
+      () => SendAssistantMessageUseCase(injector<AssistantRepository>()),
+    );
+  }
+  if (!injector.isRegistered<ConfirmAssistantActionUseCase>()) {
+    injector.registerLazySingleton<ConfirmAssistantActionUseCase>(
+      () => ConfirmAssistantActionUseCase(injector<AssistantRepository>()),
+    );
+  }
+  if (!injector.isRegistered<CancelAssistantActionUseCase>()) {
+    injector.registerLazySingleton<CancelAssistantActionUseCase>(
+      () => CancelAssistantActionUseCase(injector<AssistantRepository>()),
+    );
+  }
+  if (!injector.isRegistered<GetAssistantQuotaUseCase>()) {
+    injector.registerLazySingleton<GetAssistantQuotaUseCase>(
+      () => GetAssistantQuotaUseCase(injector<AssistantRepository>()),
+    );
+  }
+  if (!injector.isRegistered<AssistantEntryPreference>()) {
+    injector.registerLazySingleton<AssistantEntryPreference>(
+      () => AssistantEntryPreference(injector<FlutterSecureStorage>()),
+    );
+  }
+  // Uma conversa nova a cada abertura do chat
+  if (!injector.isRegistered<AssistantController>()) {
+    injector.registerFactory<AssistantController>(
+      () => AssistantController(
+        injector<SendAssistantMessageUseCase>(),
+        injector<ConfirmAssistantActionUseCase>(),
+        injector<CancelAssistantActionUseCase>(),
+        injector<GetAssistantQuotaUseCase>(),
+        injector<GetCardsUseCase>(),
       ),
     );
   }
