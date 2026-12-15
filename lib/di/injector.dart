@@ -107,7 +107,10 @@ import 'package:finance_app_mobile/features/loans/presentation/controllers/loans
 import 'package:finance_app_mobile/features/assistant/data/datasources/assistant_remote_datasource.dart';
 import 'package:finance_app_mobile/features/assistant/data/repositories/assistant_repository_impl.dart';
 import 'package:finance_app_mobile/features/assistant/domain/repositories/assistant_repository.dart';
+import 'package:finance_app_mobile/features/assistant/data/services/speech_to_text_voice_input_service.dart';
 import 'package:finance_app_mobile/features/assistant/domain/services/assistant_entry_preference.dart';
+import 'package:finance_app_mobile/features/assistant/domain/services/voice_input_service.dart';
+import 'package:finance_app_mobile/features/assistant/presentation/controllers/voice_input_controller.dart';
 import 'package:finance_app_mobile/features/assistant/domain/usecases/assistant_usecases.dart';
 import 'package:finance_app_mobile/features/assistant/presentation/controllers/assistant_controller.dart';
 import 'package:finance_app_mobile/features/plans/data/datasources/plan_remote_datasource.dart';
@@ -749,6 +752,17 @@ Future<void> initializeDependencies() async {
   if (!injector.isRegistered<AssistantEntryPreference>()) {
     injector.registerLazySingleton<AssistantEntryPreference>(
       () => AssistantEntryPreference(injector<FlutterSecureStorage>()),
+    );
+  }
+  // Voz do Timão: reconhecimento no aparelho (o áudio não passa pelo Leme)
+  if (!injector.isRegistered<VoiceInputService>()) {
+    injector.registerLazySingleton<VoiceInputService>(
+      () => SpeechToTextVoiceInputService(),
+    );
+  }
+  if (!injector.isRegistered<VoiceInputController>()) {
+    injector.registerFactory<VoiceInputController>(
+      () => VoiceInputController(injector<VoiceInputService>()),
     );
   }
   // Uma conversa nova a cada abertura do chat
