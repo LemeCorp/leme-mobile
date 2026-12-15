@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/api_failure.dart';
 
 import '../../../home/domain/entities/salary_cycle.dart';
 import '../../domain/entities/chart_category.dart';
@@ -98,6 +101,11 @@ class ReportsRepositoryImpl implements ReportsRepository {
       final response = await _dataSource.generateAi(prompt: prompt);
       return Right(response);
     } catch (e) {
+      if (e is DioException &&
+          e.response?.statusCode == 403 &&
+          ApiFailure.from(e).code == 'FEATURE_NOT_IN_PLAN') {
+        return const Left(aiFeatureNotInPlanMessage);
+      }
       return Left('Erro ao gerar resposta: $e');
     }
   }

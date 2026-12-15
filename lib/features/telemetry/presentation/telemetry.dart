@@ -40,6 +40,9 @@ abstract final class Telemetry {
   static void paywallShown(String feature) =>
       _run((t) => t.paywallShown(feature));
 
+  /// A conversa com o Timão Agente foi aberta.
+  static void assistantOpened() => _run((t) => t.assistantOpened());
+
   /// Envia o que está na fila, esperando no máximo [timeout]. Use antes de
   /// apagar a sessão, para os eventos irem com o token de quem os gerou.
   static Future<void> flush({
