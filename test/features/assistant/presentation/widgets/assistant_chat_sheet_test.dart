@@ -1,5 +1,7 @@
 import 'package:finance_app_mobile/core/theme/app_theme.dart';
 import 'package:finance_app_mobile/core/widgets/leme/leme.dart';
+import 'package:finance_app_mobile/features/assistant/domain/services/voice_input_service.dart';
+import 'package:finance_app_mobile/features/assistant/presentation/widgets/assistant_voice_notice.dart';
 import 'package:finance_app_mobile/features/assistant/presentation/widgets/assistant_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +38,9 @@ Future<void> _pump(
   VoidCallback? onAttach,
   VoidCallback? onMic,
   bool isListening = false,
+  VoiceInputIssue? voiceIssue,
+  VoidCallback? onVoiceOpenSettings,
+  VoidCallback? onVoiceDismiss,
 }) async {
   tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1;
@@ -63,6 +68,9 @@ Future<void> _pump(
           onAttach: onAttach,
           onMic: onMic,
           isListening: isListening,
+          voiceIssue: voiceIssue,
+          onVoiceOpenSettings: onVoiceOpenSettings,
+          onVoiceDismiss: onVoiceDismiss,
         ),
       ),
     ),
@@ -442,6 +450,252 @@ void main() {
 
       expect(find.byTooltip('Parar de gravar'), findsOneWidget);
       expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+    });
+  });
+
+  group('teclado some ao enviar', () {
+    bool hasFocus(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus;
+
+    testWidgets('botão enviar: o campo perde o foco e a conversa fica', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        items: const [
+          AssistantMessageItem(id: 'm1', text: 'Oi, Timão', isUser: true),
+        ],
+      );
+      await tester.showKeyboard(find.byType(TextField));
+      expect(hasFocus(tester), isTrue);
+      await tester.enterText(find.byType(TextField), 'Quanto gastei?');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pump();
+
+      expect(hasFocus(tester), isFalse);
+      expect(find.text('Oi, Timão'), findsOneWidget);
+      expect(find.byType(AssistantChatSheet), findsOneWidget);
+    });
+
+    testWidgets('tecla enviar do teclado: o campo perde o foco', (
+      tester,
+    ) async {
+      final sent = <String>[];
+      await _pump(tester, onSend: sent.add);
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'Quanto gastei?');
+
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+
+      expect(sent, ['Quanto gastei?']);
+      expect(hasFocus(tester), isFalse);
+    });
+
+    testWidgets('sugestão preenche o campo e só envia pelo botão', (
+      tester,
+    ) async {
+      final sent = <String>[];
+      await _pump(tester, onSend: sent.add);
+
+      await tester.tap(find.text('Quanto já gastei neste mês?'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pump();
+
+      expect(sent, ['Quanto já gastei neste mês?']);
+      expect(hasFocus(tester), isFalse);
+    });
+
+    testWidgets('mensagem vazia não envia nada', (tester) async {
+      final sent = <String>[];
+      await _pump(tester, onSend: sent.add);
+      await tester.showKeyboard(find.byType(TextField));
+
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('a conversa desce até a última mensagem ao enviar', (
+      tester,
+    ) async {
+      final items = [
+        for (var i = 0; i < 40; i++)
+          AssistantMessageItem(
+            id: 'm$i',
+            text: 'Mensagem $i',
+            isUser: i.isEven,
+          ),
+      ];
+      await _pump(tester, items: items);
+      await tester.enterText(find.byType(TextField), 'Quanto gastei?');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mensagem 39'), findsOneWidget);
+    });
+  });
+
+  group('microfone', () {
+    testWidgets('aparece só com o campo vazio', (tester) async {
+      await _pump(tester, showMicButton: true, onMic: () {});
+      expect(find.byTooltip('Falar'), findsOneWidget);
+      expect(find.byTooltip('Enviar'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'oi');
+      await tester.pump();
+      expect(find.byTooltip('Falar'), findsNothing);
+      expect(find.byTooltip('Enviar'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      expect(find.byTooltip('Falar'), findsOneWidget);
+    });
+
+    testWidgets('com o Timão pensando fica desligado', (tester) async {
+      var taps = 0;
+      await _pump(
+        tester,
+        showMicButton: true,
+        onMic: () => taps++,
+        isThinking: true,
+      );
+
+      await tester.tap(find.byTooltip('Falar'), warnIfMissed: false);
+
+      expect(taps, 0);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.mic_none_rounded),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('sem o botão ligado (aparelho sem voz), não aparece', (
+      tester,
+    ) async {
+      await _pump(tester, onMic: () {});
+
+      expect(find.byTooltip('Falar'), findsNothing);
+      expect(find.byTooltip('Enviar'), findsOneWidget);
+    });
+
+    testWidgets('ouvindo: dica "Ouvindo…" e "parar" no lugar do enviar', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await _pump(
+        tester,
+        controller: controller,
+        showMicButton: true,
+        onMic: () {},
+        isListening: true,
+      );
+
+      expect(find.text('Ouvindo… fale agora'), findsOneWidget);
+      expect(find.text('Pergunte ou registre um gasto…'), findsNothing);
+
+      // A frase vai aparecendo no campo e o "parar" continua no lugar.
+      controller.text = 'gastei vinte reais';
+      await tester.pump();
+
+      expect(find.byTooltip('Parar de gravar'), findsOneWidget);
+      expect(find.byTooltip('Enviar'), findsNothing);
+    });
+
+    testWidgets('parou de ouvir com texto: o texto fica e o enviar volta', (
+      tester,
+    ) async {
+      final controller = TextEditingController(text: 'gastei vinte reais');
+      addTearDown(controller.dispose);
+      final sent = <String>[];
+      await _pump(
+        tester,
+        controller: controller,
+        showMicButton: true,
+        onMic: () {},
+        onSend: sent.add,
+      );
+
+      expect(controller.text, 'gastei vinte reais');
+      expect(find.byTooltip('Enviar'), findsOneWidget);
+      // Nunca envia sozinho.
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('aviso: texto claro, sem botão de configurações', (
+      tester,
+    ) async {
+      var dismissed = 0;
+      await _pump(
+        tester,
+        showMicButton: true,
+        onMic: () {},
+        voiceIssue: VoiceInputIssue.noSpeech,
+        onVoiceDismiss: () => dismissed++,
+      );
+
+      expect(
+        find.text(
+          'Não ouvi nada. Toque no microfone e tente de novo, ou digite sua mensagem.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Abrir configurações'), findsNothing);
+
+      await tester.tap(find.byTooltip('Fechar aviso'));
+      expect(dismissed, 1);
+    });
+
+    testWidgets('negado de vez: "Abrir configurações" aparece e funciona', (
+      tester,
+    ) async {
+      var opened = 0;
+      await _pump(
+        tester,
+        showMicButton: true,
+        onMic: () {},
+        voiceIssue: VoiceInputIssue.permissionPermanentlyDenied,
+        onVoiceOpenSettings: () => opened++,
+        onVoiceDismiss: () {},
+      );
+
+      await tester.tap(find.text('Abrir configurações'));
+
+      expect(opened, 1);
+    });
+
+    testWidgets('cada motivo tem uma mensagem em português', (tester) async {
+      for (final issue in VoiceInputIssue.values) {
+        expect(AssistantVoiceNotice.messageOf(issue), isNotEmpty);
+      }
+    });
+
+    testWidgets('o chat nunca trava: dá para digitar com aviso na tela', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        showMicButton: true,
+        onMic: () {},
+        voiceIssue: VoiceInputIssue.unavailable,
+        onVoiceDismiss: () {},
+      );
+
+      await tester.enterText(find.byType(TextField), 'Quanto gastei?');
+      await tester.pump();
+
+      expect(_sendButton(tester).onPressed, isNotNull);
     });
   });
 
