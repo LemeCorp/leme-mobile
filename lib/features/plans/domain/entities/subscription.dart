@@ -8,6 +8,10 @@ enum SubscriptionStatus { pending, active, pastDue, canceled, expired }
 
 enum PlanChangeType { upgrade, downgrade, cancel }
 
+/// Quem cobra a assinatura: o gateway (cartão, Android e site) ou a Apple
+/// (compra interna do iOS). Backend antigo não manda o campo: vale Asaas.
+enum SubscriptionSource { asaas, apple }
+
 /// Mudança agendada para o fim do período (downgrade ou cancelamento).
 class ScheduledChange extends Equatable {
   final String id;
@@ -43,6 +47,10 @@ class Subscription extends Equatable {
   final PaymentMethod? paymentMethod;
   final ScheduledChange? scheduledChange;
   final SubscriptionPayment? openPayment;
+  final SubscriptionSource source;
+
+  /// Onde gerenciar a assinatura na Apple (só quando [source] é Apple).
+  final String? manageUrl;
 
   const Subscription({
     required this.id,
@@ -60,7 +68,12 @@ class Subscription extends Equatable {
     this.paymentMethod,
     this.scheduledChange,
     this.openPayment,
+    this.source = SubscriptionSource.asaas,
+    this.manageUrl,
   });
+
+  bool get isApple => source == SubscriptionSource.apple;
+  bool get isAsaas => source == SubscriptionSource.asaas;
 
   /// Último dia com acesso ao período pago (o período termina à 0h do dia
   /// seguinte).
@@ -96,5 +109,7 @@ class Subscription extends Equatable {
     paymentMethod,
     scheduledChange,
     openPayment,
+    source,
+    manageUrl,
   ];
 }

@@ -97,6 +97,67 @@ void main() {
     );
   });
 
+  group('assinatura da Apple (origem e link de gestão)', () {
+    Map<String, dynamic> base() => {
+      'id': 'sub-2',
+      'status': 'ACTIVE',
+      'hasAccess': true,
+      'plan': _plan('PLUS', 990),
+      'priceCents': 990,
+      'price': 9.9,
+      'cancelAtPeriodEnd': false,
+    };
+
+    test('lê source APPLE e manageUrl, sem cartão nem cobrança aberta', () {
+      final subscription = SubscriptionModel.fromJson({
+        ...base(),
+        'source': 'APPLE',
+        'manageUrl': 'https://apps.apple.com/account/subscriptions',
+        'paymentMethod': null,
+        'openPayment': null,
+        'scheduledChange': null,
+      }).toEntity();
+
+      expect(subscription.source, SubscriptionSource.apple);
+      expect(subscription.isApple, isTrue);
+      expect(subscription.isAsaas, isFalse);
+      expect(
+        subscription.manageUrl,
+        'https://apps.apple.com/account/subscriptions',
+      );
+      expect(subscription.paymentMethod, isNull);
+      expect(subscription.openPayment, isNull);
+    });
+
+    test('lê source ASAAS', () {
+      final subscription = SubscriptionModel.fromJson({
+        ...base(),
+        'source': 'ASAAS',
+      }).toEntity();
+
+      expect(subscription.source, SubscriptionSource.asaas);
+      expect(subscription.manageUrl, isNull);
+    });
+
+    test('resposta antiga sem source nem manageUrl vale como Asaas', () {
+      final subscription = SubscriptionModel.fromJson(base()).toEntity();
+
+      expect(subscription.source, SubscriptionSource.asaas);
+      expect(subscription.isAsaas, isTrue);
+      expect(subscription.manageUrl, isNull);
+    });
+
+    test('manageUrl vazio vira nulo', () {
+      final subscription = SubscriptionModel.fromJson({
+        ...base(),
+        'source': 'APPLE',
+        'manageUrl': '',
+      }).toEntity();
+
+      expect(subscription.manageUrl, isNull);
+    });
+  });
+
   test('PlanChangePreviewModel converte centavos para reais', () {
     final preview = PlanChangePreviewModel.fromJson({
       'type': 'UPGRADE',

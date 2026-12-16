@@ -6,6 +6,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../../../../di/injector.dart';
 import '../../domain/entities/subscription_payment.dart';
+import '../../domain/services/payment_provider_resolver.dart';
+import '../../domain/services/subscription_capabilities.dart';
 import '../controllers/subscription_controller.dart';
 import '../widgets/card_widgets.dart';
 import '../widgets/subscription_layout.dart';
@@ -22,6 +24,12 @@ class PaymentHistoryPage extends StatefulWidget {
 class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
   final _controller = injector<SubscriptionController>();
 
+  /// No iOS o comprovante do gateway (link externo de pagamento) não abre.
+  final _canOpenInvoices = SubscriptionCapabilities(
+    null,
+    injector<PaymentProviderResolver>().provider,
+  ).canOpenInvoiceLinks;
+
   @override
   void initState() {
     super.initState();
@@ -31,6 +39,7 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
   }
 
   Future<void> _openReceipt(String url) async {
+    if (!_canOpenInvoices) return;
     final messenger = ScaffoldMessenger.of(context);
     final opened = await launchUrl(
       Uri.parse(url),
@@ -72,7 +81,10 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
               LemeGroup(
                 children: [
                   for (final payment in payments)
-                    _PaymentRow(payment: payment, onReceipt: _openReceipt),
+                    _PaymentRow(
+                      payment: payment,
+                      onReceipt: _canOpenInvoices ? _openReceipt : null,
+                    ),
                 ],
               ),
           ],
@@ -84,7 +96,7 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
 
 class _PaymentRow extends StatelessWidget {
   final SubscriptionPayment payment;
-  final ValueChanged<String> onReceipt;
+  final ValueChanged<String>? onReceipt;
 
   const _PaymentRow({required this.payment, required this.onReceipt});
 
@@ -97,7 +109,7 @@ class _PaymentRow extends StatelessWidget {
         ? ''
         : ' · ${cardBrandName(payment.cardBrand ?? '')} '
               '•••• ${payment.cardLast4}';
-    final receipt = payment.invoiceUrl;
+    final receipt = onReceipt == null ? null : payment.invoiceUrl;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -121,7 +133,7 @@ class _PaymentRow extends StatelessWidget {
                     child: SubscriptionLink(
                       label: 'Ver comprovante',
                       fontSize: 13,
-                      onPressed: () => onReceipt(receipt),
+                      onPressed: () => onReceipt!(receipt),
                     ),
                   ),
               ],
