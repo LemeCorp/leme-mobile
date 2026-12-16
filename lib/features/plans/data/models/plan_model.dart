@@ -1,6 +1,10 @@
 import '../../domain/entities/plan.dart';
 import 'plan_feature_model.dart';
 
+/// Backend antigo não manda o campo; vazio também vale como "sem vínculo".
+String? _appleProductId(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;
+
 class PlanModel {
   final String id;
   final String type;
@@ -9,6 +13,7 @@ class PlanModel {
   final double price;
   final String billingPeriod;
   final bool active;
+  final String? appleProductId;
   final List<PlanFeatureModel> features;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -21,6 +26,7 @@ class PlanModel {
     required this.price,
     required this.billingPeriod,
     required this.active,
+    this.appleProductId,
     this.features = const [],
     required this.createdAt,
     required this.updatedAt,
@@ -42,6 +48,7 @@ class PlanModel {
       price: (json['price'] as num).toDouble(),
       billingPeriod: json['billingPeriod'] as String? ?? 'MONTHLY',
       active: json['active'] as bool? ?? true,
+      appleProductId: _appleProductId(json['appleProductId']),
       features: features,
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'] as String)
@@ -61,6 +68,7 @@ class PlanModel {
       'price': price,
       'billingPeriod': billingPeriod,
       'active': active,
+      'appleProductId': appleProductId,
       'features': features.map((f) => f.toJson()).toList(),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -76,6 +84,7 @@ class PlanModel {
       price: price,
       billingPeriod: billingPeriod,
       active: active,
+      appleProductId: appleProductId,
       features: features.map((f) => f.toEntity()).toList(),
       createdAt: createdAt,
       updatedAt: updatedAt,

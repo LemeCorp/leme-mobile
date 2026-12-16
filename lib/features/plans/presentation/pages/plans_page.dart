@@ -7,14 +7,24 @@ import '../../../../di/injector.dart';
 import '../../../../routes/app_routes.dart';
 import '../../domain/entities/plan.dart';
 import '../../domain/entities/subscription.dart';
+import '../../domain/services/payment_provider_resolver.dart';
+import '../controllers/apple_purchase_controller.dart';
 import '../controllers/checkout_controller.dart';
 import '../controllers/plans_controller.dart';
 import '../controllers/subscription_controller.dart';
+import '../widgets/apple_plans_view.dart';
 import '../widgets/subscription_layout.dart';
 
 /// Tela 02: escolha do plano.
+///
+/// No iPhone (compra pela Apple) a tela é a [ApplePlansView]; nas demais
+/// plataformas segue o fluxo do cartão, sem nenhuma mudança.
 class PlansPage extends StatefulWidget {
-  const PlansPage({super.key});
+  /// Abre os links dos Termos e da Privacidade (só no iPhone). Nulo = abre
+  /// no navegador; os testes trocam por um falso.
+  final LinkOpener? openLink;
+
+  const PlansPage({super.key, this.openLink});
 
   @override
   State<PlansPage> createState() => _PlansPageState();
@@ -22,6 +32,10 @@ class PlansPage extends StatefulWidget {
 
 class _PlansPageState extends State<PlansPage> {
   final _controller = injector<PlansController>();
+  final _apple = injector<ApplePurchaseController>();
+
+  /// iOS: compra, preço e gestão pela Apple (decisão única no resolver).
+  final bool _isApple = injector<PaymentProviderResolver>().usesApple;
   String? _selectedId;
 
   @override
@@ -34,6 +48,10 @@ class _PlansPageState extends State<PlansPage> {
     await _controller.loadPlans();
     if (!mounted) return;
     setState(() => _selectedId ??= _initialSelection()?.id);
+    if (_isApple) {
+      _apple.resync();
+      await _apple.loadProducts(_controller.plans);
+    }
   }
 
   Plan? _initialSelection() {
@@ -96,6 +114,14 @@ class _PlansPageState extends State<PlansPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isApple) {
+      return ApplePlansView(
+        plans: _controller,
+        apple: _apple,
+        onReload: _load,
+        openLink: widget.openLink,
+      );
+    }
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {

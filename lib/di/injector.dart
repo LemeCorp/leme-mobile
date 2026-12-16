@@ -123,6 +123,12 @@ import 'package:finance_app_mobile/features/plans/data/repositories/subscription
 import 'package:finance_app_mobile/features/plans/domain/repositories/subscription_repository.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/billing_usecases.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/subscription_usecases.dart';
+import 'package:finance_app_mobile/core/session/session_events.dart';
+import 'package:finance_app_mobile/features/plans/data/services/secure_iap_rejected_store.dart';
+import 'package:finance_app_mobile/features/plans/data/services/storekit_iap_service.dart';
+import 'package:finance_app_mobile/features/plans/domain/services/iap_service.dart';
+import 'package:finance_app_mobile/features/plans/domain/services/payment_provider_resolver.dart';
+import 'package:finance_app_mobile/features/plans/presentation/controllers/apple_purchase_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/checkout_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/payment_methods_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/plan_access_controller.dart';
@@ -847,6 +853,7 @@ Future<void> initializeDependencies() async {
   registerUseCase(ReactivateSubscriptionUseCase.new);
   registerUseCase(RetryPaymentUseCase.new);
   registerUseCase(GetPaymentHistoryUseCase.new);
+  registerUseCase(RegisterAppleTransactionUseCase.new);
 
   if (!injector.isRegistered<PlansController>()) {
     injector.registerLazySingleton<PlansController>(
@@ -891,6 +898,45 @@ Future<void> initializeDependencies() async {
       ),
     );
   }
+
+  // Compra interna (iOS): quem cobra é decidido num ponto só (o resolver).
+  if (!injector.isRegistered<PaymentProviderResolver>()) {
+    injector.registerLazySingleton<PaymentProviderResolver>(
+      PaymentProviderResolver.new,
+    );
+  }
+  if (!injector.isRegistered<IapService>()) {
+    injector.registerLazySingleton<IapService>(StoreKitIapService.new);
+  }
+  if (!injector.isRegistered<ApplePurchaseController>()) {
+    injector.registerLazySingleton<ApplePurchaseController>(
+      () => ApplePurchaseController(
+        iap: injector<IapService>(),
+        resolver: injector<PaymentProviderResolver>(),
+        register: injector<RegisterAppleTransactionUseCase>(),
+        getSubscription: injector<GetSubscriptionUseCase>(),
+        userId: () => injector<FlutterSecureStorage>().read(key: 'user_id'),
+        rejectedStore: SecureIapRejectedStore(
+          injector<FlutterSecureStorage>(),
+        ),
+        onSubscriptionChanged: () async {
+          await Future.wait([
+            injector<PlanAccessController>().load(),
+            injector<PlansController>().loadPlans(),
+            injector<SubscriptionController>().load(),
+          ]);
+        },
+      ),
+    );
+  }
+  // Compra pendente da Apple nunca cruza de um usuário para outro: limpa ao
+  // sair da conta e reenvia ao entrar (login, biometria ou app já logado).
+  SessionEvents.listen(
+    'apple_purchases',
+    onStarted: (userId) =>
+        injector<ApplePurchaseController>().onSessionStarted(userId),
+    onEnded: () async => injector<ApplePurchaseController>().onSessionEnded(),
+  );
 
   // Notification Dependencies
   if (!injector.isRegistered<NotificationRemoteDatasource>()) {

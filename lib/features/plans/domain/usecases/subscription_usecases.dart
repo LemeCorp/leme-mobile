@@ -70,6 +70,22 @@ class RetryPaymentUseCase {
       _repository.retryPayment(paymentMethodId: paymentMethodId);
 }
 
+class RegisterAppleTransactionUseCase {
+  final SubscriptionRepository _repository;
+
+  RegisterAppleTransactionUseCase(this._repository);
+
+  Future<Either<ApiFailure, Subscription>> call({
+    required String productId,
+    required String transactionId,
+    required String signedTransaction,
+  }) => _repository.registerAppleTransaction(
+    productId: productId,
+    transactionId: transactionId,
+    signedTransaction: signedTransaction,
+  );
+}
+
 class GetPaymentHistoryUseCase {
   final SubscriptionRepository _repository;
 

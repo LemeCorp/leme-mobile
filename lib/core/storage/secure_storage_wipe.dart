@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../session/session_events.dart';
+
 /// Chaves que sobrevivem ao apagar a sessão: identificam a instalação, não a
 /// conta. Sem isso, o app que pede o login a cada abertura (sem biometria)
 /// viraria um aparelho novo na telemetria toda vez.
@@ -25,4 +27,6 @@ Future<void> wipeSecureStorage(FlutterSecureStorage storage) async {
   for (final entry in kept.entries) {
     await storage.write(key: entry.key, value: entry.value);
   }
+  // Sair da conta ou perder a sessão: quem guarda estado por usuário limpa.
+  SessionEvents.notifyEnded();
 }
