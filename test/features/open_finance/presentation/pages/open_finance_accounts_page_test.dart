@@ -3,6 +3,7 @@ import 'package:finance_app_mobile/core/theme/app_theme.dart';
 import 'package:finance_app_mobile/core/widgets/leme/leme.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_account.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/entities/open_finance_session.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_webhook_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_account_detail_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_accounts_page.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/pages/open_finance_bank_page.dart';
@@ -13,7 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../auth/auth_session_fakes.dart';
 import '../../fakes.dart';
+import '../../webhook_fakes.dart';
 
 const _session = OpenFinanceSession(clientId: 'meu-client-id');
 
@@ -69,6 +72,12 @@ void main() {
       pluggyItems: {_nubankId: _nubank, 'item-inter': _inter},
     );
     registerOpenFinance(repository);
+    GetIt.instance.registerFactory<OpenFinanceWebhookController>(
+      () => OpenFinanceWebhookController(
+        FakeOpenFinanceWebhookRepository(),
+        FakeBiometrics(),
+      ),
+    );
   });
 
   tearDown(() => GetIt.instance.reset());
@@ -122,6 +131,17 @@ void main() {
 
     expect(find.text('Nenhum banco vinculado por aqui'), findsOneWidget);
     expect(find.byTooltip('Adicionar banco vinculado'), findsOneWidget);
+  });
+
+  testWidgets('o botão de chave abre as credenciais do webhook', (tester) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('Credenciais do webhook'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Credenciais do webhook'), findsWidgets);
+    expect(find.text('Gerar credenciais'), findsOneWidget);
+    expect(find.byTooltip('Editar login'), findsOneWidget);
   });
 
   testWidgets('os bancos guardados carregam sozinhos ao abrir', (tester) async {

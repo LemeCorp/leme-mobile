@@ -49,6 +49,7 @@ dependencies:
   local_auth: ^3.0.2
   speech_to_text: ^7.5.0
   app_settings: ^9.1.0
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:

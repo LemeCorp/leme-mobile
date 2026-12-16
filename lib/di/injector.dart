@@ -136,6 +136,10 @@ import 'package:finance_app_mobile/features/notifications/presentation/controlle
 import 'package:finance_app_mobile/features/home/domain/controllers/notification_badge_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_remote_datasource.dart';
 import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_repository_impl.dart';
+import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_webhook_datasource.dart';
+import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_webhook_repository_impl.dart';
+import 'package:finance_app_mobile/features/open_finance/domain/repositories/open_finance_webhook_repository.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_webhook_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/repositories/open_finance_repository.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/usecases/open_finance_usecases.dart';
 import 'package:finance_app_mobile/features/open_finance/domain/usecases/get_open_finance_statement_usecase.dart';
@@ -1051,6 +1055,38 @@ Future<void> initializeDependencies() async {
         injector<GetLinkedBanksUseCase>(),
         injector<LinkOpenFinanceItemUseCase>(),
         injector<UnlinkOpenFinanceItemUseCase>(),
+      ),
+    );
+  }
+
+  // Credenciais do webhook do Pluggy: a API guarda o hash; o token fica no
+  // armazenamento seguro do aparelho.
+  if (!injector.isRegistered<OpenFinanceWebhookRemoteDataSource>()) {
+    injector.registerLazySingleton<OpenFinanceWebhookRemoteDataSource>(
+      () => OpenFinanceWebhookRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceWebhookLocalDataSource>()) {
+    injector.registerLazySingleton<OpenFinanceWebhookLocalDataSource>(
+      () => OpenFinanceWebhookLocalDataSource(injector<FlutterSecureStorage>()),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceWebhookRepository>()) {
+    injector.registerLazySingleton<OpenFinanceWebhookRepository>(
+      () => OpenFinanceWebhookRepositoryImpl(
+        injector<OpenFinanceWebhookRemoteDataSource>(),
+        injector<OpenFinanceWebhookLocalDataSource>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<OpenFinanceWebhookController>()) {
+    injector.registerFactory<OpenFinanceWebhookController>(
+      () => OpenFinanceWebhookController(
+        injector<OpenFinanceWebhookRepository>(),
+        injector<BiometricService>(),
       ),
     );
   }
