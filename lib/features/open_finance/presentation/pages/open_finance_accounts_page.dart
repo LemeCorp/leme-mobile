@@ -7,9 +7,11 @@ import '../../../../routes/app_routes.dart';
 import '../../domain/entities/open_finance_bank.dart';
 import '../../domain/entities/open_finance_session.dart';
 import '../controllers/open_finance_accounts_controller.dart';
+import '../controllers/open_finance_webhook_controller.dart';
 import '../widgets/add_open_finance_account_sheet.dart';
 import '../widgets/open_finance_bank_card.dart';
 import '../widgets/open_finance_overview_card.dart';
+import '../widgets/open_finance_webhook_sheet.dart';
 
 /// Bancos vinculados no Pluggy, cada um com as suas contas. Os bancos
 /// adicionados ficam guardados na API e voltam sozinhos na próxima vez.
@@ -88,6 +90,17 @@ class _OpenFinanceAccountsPageState extends State<OpenFinanceAccountsPage> {
     await _controller.load();
   }
 
+  /// Token e URL do webhook do Pluggy. O controller vive só enquanto a sheet
+  /// está aberta, e o token some da memória junto.
+  Future<void> _openWebhookCredentials() async {
+    final controller = injector<OpenFinanceWebhookController>();
+    try {
+      await showOpenFinanceWebhookSheet(context, controller);
+    } finally {
+      controller.dispose();
+    }
+  }
+
   void _openAddSheet() {
     showLemeSheet<bool>(
       context,
@@ -127,6 +140,11 @@ class _OpenFinanceAccountsPageState extends State<OpenFinanceAccountsPage> {
       appBar: AppBar(
         title: const Text('Open Finance'),
         actions: [
+          IconButton(
+            tooltip: 'Credenciais do webhook',
+            onPressed: _openWebhookCredentials,
+            icon: const Icon(Icons.vpn_key_outlined),
+          ),
           IconButton(
             tooltip: 'Editar login',
             onPressed: _editLogin,
