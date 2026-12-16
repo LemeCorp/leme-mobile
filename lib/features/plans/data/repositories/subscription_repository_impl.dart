@@ -130,6 +130,20 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   );
 
   @override
+  Future<Either<ApiFailure, Subscription>> registerAppleTransaction({
+    required String productId,
+    required String transactionId,
+    required String signedTransaction,
+  }) => _run(
+    () async => (await _remoteDataSource.registerAppleTransaction(
+      productId: productId,
+      transactionId: transactionId,
+      signedTransaction: signedTransaction,
+    )).toEntity(),
+    'Erro ao confirmar a compra com a Apple',
+  );
+
+  @override
   Future<Either<ApiFailure, List<SubscriptionPayment>>> getPayments() => _run(
     () async => (await _remoteDataSource.getPayments())
         .map((m) => m.toEntity())

@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/theme/app_theme.dart';
 import 'di/injector.dart';
+import 'features/plans/presentation/controllers/apple_purchase_controller.dart';
 import 'features/telemetry/presentation/telemetry.dart';
 import 'features/telemetry/presentation/telemetry_route_observer.dart';
 import 'routes/app_pages.dart';
@@ -34,11 +35,24 @@ Future<bool> _checkForUpdates() async {
   }
 }
 
+/// iOS: escuta as compras da App Store desde a abertura (renovações e compras
+/// interrompidas chegam sozinhas). Fora do iOS não faz nada. Nunca trava o app.
+void _startApplePurchases() {
+  try {
+    injector<ApplePurchaseController>().start().catchError((Object error) {
+      debugPrint('Compra interna indisponível: $error');
+    });
+  } catch (error) {
+    debugPrint('Compra interna indisponível: $error');
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load();
   await initializeDependencies();
   Telemetry.start();
+  _startApplePurchases();
 
   // Verifica atualizações antes de iniciar o app
   bool hasUpdate = await _checkForUpdates();
