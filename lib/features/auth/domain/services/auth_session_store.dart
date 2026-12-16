@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../../core/session/session_events.dart';
 import '../../../../core/storage/secure_storage_wipe.dart';
 import '../constants/auth_storage_keys.dart';
 import '../entities/login_result.dart';
@@ -43,6 +44,12 @@ class AuthSessionStore {
     if (await isBiometricEnabled()) {
       await _writeCredentials(login: login, password: password);
     }
+    SessionEvents.notifyStarted(user.id);
+  }
+
+  /// O app abriu já logado (token ainda válido): avisa quem espera a sessão.
+  Future<void> announceRestored() async {
+    SessionEvents.notifyStarted(await _storage.read(key: 'user_id'));
   }
 
   Future<bool> isBiometricEnabled() async =>

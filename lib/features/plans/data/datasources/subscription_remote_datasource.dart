@@ -150,6 +150,23 @@ class SubscriptionRemoteDataSource {
     return SubscriptionModel.fromJson(response.data as Map<String, dynamic>);
   }
 
+  Future<SubscriptionModel> registerAppleTransaction({
+    required String productId,
+    required String transactionId,
+    required String signedTransaction,
+  }) async {
+    final response = await _dio.post(
+      '${await _userPath()}/subscription/apple',
+      data: {
+        'productId': productId,
+        'transactionId': transactionId,
+        'signedTransaction': signedTransaction,
+      },
+      options: _paymentOptions,
+    );
+    return SubscriptionModel.fromJson(response.data as Map<String, dynamic>);
+  }
+
   Future<List<SubscriptionPaymentModel>> getPayments() async {
     final response = await _dio.get('${await _userPath()}/payments');
     return (response.data as List)

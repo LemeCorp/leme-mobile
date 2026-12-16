@@ -28,6 +28,10 @@ class Plan extends Equatable {
   final double price;
   final String billingPeriod;
   final bool active;
+
+  /// Produto da assinatura na App Store (`null` = plano sem compra pela
+  /// Apple). No iOS o preço vem do StoreKit, nunca de [price].
+  final String? appleProductId;
   final List<PlanFeature> features;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -40,6 +44,7 @@ class Plan extends Equatable {
     required this.price,
     required this.billingPeriod,
     required this.active,
+    this.appleProductId,
     this.features = const [],
     required this.createdAt,
     required this.updatedAt,
@@ -83,6 +88,7 @@ class Plan extends Equatable {
         price,
         billingPeriod,
         active,
+        appleProductId,
         features,
         createdAt,
         updatedAt,

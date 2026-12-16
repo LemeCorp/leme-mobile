@@ -63,6 +63,29 @@ void main() {
       },
     );
 
+    test('lê appleProductId e tolera a ausência do campo', () {
+      Map<String, dynamic> json({Object? apple = #ausente}) => {
+        'id': 'plan-1',
+        'type': 'PLUS',
+        'name': 'Plus',
+        'price': 9.9,
+        'billingPeriod': 'MONTHLY',
+        'active': true,
+        'features': <Map<String, dynamic>>[],
+        if (apple != #ausente) 'appleProductId': apple,
+      };
+
+      expect(
+        PlanModel.fromJson(
+          json(apple: 'br.com.leme.plus.monthly'),
+        ).toEntity().appleProductId,
+        'br.com.leme.plus.monthly',
+      );
+      expect(PlanModel.fromJson(json(apple: null)).toEntity().appleProductId, isNull);
+      expect(PlanModel.fromJson(json()).toEntity().appleProductId, isNull);
+      expect(PlanModel.fromJson(json(apple: '')).toEntity().appleProductId, isNull);
+    });
+
     test('should format price as Grátis / R\$ 0,00 for FREE plan', () {
       final json = {
         'id': 'plan-free',

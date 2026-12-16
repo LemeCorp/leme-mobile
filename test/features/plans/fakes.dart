@@ -92,6 +92,8 @@ Subscription buildSubscription({
   SubscriptionPayment? openPayment,
   DateTime? graceUntil,
   ScheduledChange? scheduledChange,
+  SubscriptionSource source = SubscriptionSource.asaas,
+  String? manageUrl,
 }) => Subscription(
   id: 'sub-1',
   status: status,
@@ -107,17 +109,21 @@ Subscription buildSubscription({
   graceUntil: graceUntil,
   cancelAtPeriodEnd: status == SubscriptionStatus.canceled,
   subscriberSince: DateTime(2026, 10, 26),
-  paymentMethod: visa,
+  paymentMethod: source == SubscriptionSource.apple ? null : visa,
   scheduledChange: scheduledChange,
   openPayment: openPayment,
+  source: source,
+  manageUrl: manageUrl,
 );
 
 SubscriptionPayment buildPayment({
   PaymentStatus status = PaymentStatus.confirmed,
   PaymentKind kind = PaymentKind.recurring,
   String? failureReason,
+  String? invoiceUrl,
 }) => SubscriptionPayment(
   id: 'pay-1',
+  invoiceUrl: invoiceUrl,
   kind: kind,
   amount: 9.9,
   status: status,
@@ -187,6 +193,24 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
   Future<Either<ApiFailure, Subscription>> retryPayment({
     String? paymentMethodId,
   }) async => retryResult!;
+
+  Either<ApiFailure, Subscription>? appleResult;
+  final List<({String productId, String transactionId, String jws})>
+  appleCalls = [];
+
+  @override
+  Future<Either<ApiFailure, Subscription>> registerAppleTransaction({
+    required String productId,
+    required String transactionId,
+    required String signedTransaction,
+  }) async {
+    appleCalls.add((
+      productId: productId,
+      transactionId: transactionId,
+      jws: signedTransaction,
+    ));
+    return appleResult!;
+  }
 
   @override
   Future<Either<ApiFailure, List<SubscriptionPayment>>> getPayments() async =>

@@ -50,6 +50,8 @@ dependencies:
   speech_to_text: ^7.5.0
   app_settings: ^9.1.0
   crypto: ^3.0.7
+  in_app_purchase: ^3.3.2
+  in_app_purchase_storekit: 0.4.17+1
 
 dev_dependencies:
   flutter_test:

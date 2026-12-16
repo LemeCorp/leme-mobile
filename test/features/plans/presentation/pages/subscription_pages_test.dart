@@ -2,8 +2,10 @@ import 'package:finance_app_mobile/core/theme/app_theme.dart';
 import 'package:finance_app_mobile/features/plans/domain/entities/billing_customer.dart';
 import 'package:finance_app_mobile/features/plans/domain/entities/subscription.dart';
 import 'package:finance_app_mobile/features/plans/domain/entities/subscription_payment.dart';
+import 'package:finance_app_mobile/features/plans/domain/services/payment_provider_resolver.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/billing_usecases.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/subscription_usecases.dart';
+import 'package:finance_app_mobile/features/plans/presentation/controllers/apple_purchase_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/checkout_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/payment_methods_controller.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/subscription_controller.dart';
@@ -19,14 +21,35 @@ import 'package:fpdart/fpdart.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../fakes.dart';
+import '../../iap_fakes.dart';
 
 Widget _app(Widget page) => MaterialApp(theme: AppTheme.dark, home: page);
+
+/// Registra o resolvedor de plataforma e a compra pela Apple (loja falsa).
+void _registerPayments(
+  FakeSubscriptionRepository repository, {
+  TargetPlatform platform = TargetPlatform.android,
+  FakeIapService? iap,
+}) {
+  final resolver = PaymentProviderResolver(platform: () => platform);
+  GetIt.instance.registerSingleton<PaymentProviderResolver>(resolver);
+  GetIt.instance.registerSingleton<ApplePurchaseController>(
+    ApplePurchaseController(
+      iap: iap ?? FakeIapService(),
+      resolver: resolver,
+      register: RegisterAppleTransactionUseCase(repository),
+      getSubscription: GetSubscriptionUseCase(repository),
+      userId: () async => 'u1',
+    ),
+  );
+}
 
 void main() {
   late FakeSubscriptionRepository repository;
 
   setUp(() {
     repository = FakeSubscriptionRepository();
+    _registerPayments(repository);
     GetIt.instance.registerSingleton<SubscriptionController>(
       SubscriptionController(
         GetSubscriptionUseCase(repository),
