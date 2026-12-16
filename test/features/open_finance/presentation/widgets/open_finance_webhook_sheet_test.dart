@@ -292,4 +292,123 @@ void main() {
 
     expect(find.text('Gerar credenciais'), findsOneWidget);
   });
+
+  group('botão "?"', () {
+    const help = 'Para que servem as credenciais';
+
+    Future<void> openHelp(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(help));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('explica que o Pluggy avisa de cada transação nova', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+
+      await openHelp(tester);
+
+      expect(find.text(help), findsOneWidget);
+      expect(
+        find.textContaining('avisa o Leme assim que chega uma transação nova'),
+        findsOneWidget,
+      );
+      expect(find.text('Aviso na hora'), findsOneWidget);
+      expect(find.text('URL do webhook'), findsOneWidget);
+      expect(find.text('Nome do header e token'), findsOneWidget);
+      expect(find.textContaining('"transactions/created"'), findsOneWidget);
+      expect(find.text('Entendi'), findsOneWidget);
+    });
+
+    testWidgets('"Entendi" volta às credenciais sem gerar nada', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+      await openHelp(tester);
+
+      await tester.tap(find.text('Entendi'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Entendi'), findsNothing);
+      expect(find.text('Gerar credenciais'), findsOneWidget);
+      expect(repository.generated, 0);
+    });
+
+    testWidgets('com credenciais guardadas não pede biometria nem mostra o '
+        'token', (tester) async {
+      useCredentials();
+      final biometrics = FakeBiometrics();
+      await pumpSheet(tester, biometrics: biometrics);
+
+      await openHelp(tester);
+
+      expect(find.text('Entendi'), findsOneWidget);
+      expect(biometrics.prompts, 0);
+      expect(find.text(_token), findsNothing);
+    });
+
+    testWidgets('também aparece com o token à mostra e não o expõe', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+      await tester.tap(find.text('Gerar credenciais'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mostrar token'));
+      await tester.pump();
+      expect(find.text(repository.nextToken), findsOneWidget);
+
+      await openHelp(tester);
+
+      expect(find.text('Entendi'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet).last,
+          matching: find.text(repository.nextToken),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Entendi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Concluir'), findsOneWidget);
+    });
+
+    testWidgets('está no topo do aviso de credenciais de outro aparelho', (
+      tester,
+    ) async {
+      repository.info = fakeWebhookInfo(
+        hasCredentials: true,
+        fingerprint: _fingerprint,
+      );
+      await pumpSheet(tester);
+      expect(find.byTooltip(help), findsOneWidget);
+      expect(find.byTooltip('Fechar'), findsOneWidget);
+    });
+
+    testWidgets('está presente quando a API recusa (409) e em erro de rede', (
+      tester,
+    ) async {
+      repository.infoFailure = const ApiFailure(
+        'Entre no Open Finance antes de gerar as credenciais do webhook.',
+        statusCode: 409,
+      );
+      await pumpSheet(tester);
+      expect(find.byTooltip(help), findsOneWidget);
+
+      await openHelp(tester);
+      await tester.tap(find.text('Entendi'));
+      await tester.pumpAndSettle();
+
+      repository.infoFailure = const ApiFailure(
+        'Sem conexão. Verifique sua internet e tente de novo.',
+        code: ApiFailure.networkError,
+      );
+      await tester.tap(find.byTooltip('Fechar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(help), findsOneWidget);
+      expect(find.text('Tentar novamente'), findsOneWidget);
+    });
+  });
 }
