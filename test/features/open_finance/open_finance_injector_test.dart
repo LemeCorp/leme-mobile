@@ -5,6 +5,7 @@ import 'package:finance_app_mobile/features/open_finance/presentation/controller
 import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_auto_sync.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_login_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_sync_controller.dart';
+import 'package:finance_app_mobile/features/open_finance/presentation/controllers/open_finance_webhook_controller.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,13 @@ void main() {
     expect(
       injector<OpenFinanceAutoSync>(),
       same(injector<OpenFinanceAutoSync>()),
+    );
+  });
+
+  test('as credenciais do webhook têm controller novo por abertura', () {
+    expect(
+      injector<OpenFinanceWebhookController>(),
+      isNot(same(injector<OpenFinanceWebhookController>())),
     );
   });
 
