@@ -9,6 +9,9 @@ import 'subscription_payment_model.dart';
 DateTime? _instant(Object? value) =>
     value is String ? DateTime.tryParse(value)?.toLocal() : null;
 
+String? _text(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;
+
 PlanChangeType parsePlanChangeType(String value) => switch (value) {
   'UPGRADE' => PlanChangeType.upgrade,
   'DOWNGRADE' => PlanChangeType.downgrade,
@@ -66,6 +69,11 @@ class SubscriptionModel extends Equatable {
 
   Map<String, dynamic> toJson() => json;
 
+  static SubscriptionSource parseSource(Object? value) =>
+      value is String && value.toUpperCase() == 'APPLE'
+      ? SubscriptionSource.apple
+      : SubscriptionSource.asaas;
+
   static SubscriptionStatus parseStatus(String value) => switch (value) {
     'ACTIVE' => SubscriptionStatus.active,
     'PAST_DUE' => SubscriptionStatus.pastDue,
@@ -102,6 +110,8 @@ class SubscriptionModel extends Equatable {
       openPayment: openPayment == null
           ? null
           : SubscriptionPaymentModel.fromJson(openPayment).toEntity(),
+      source: parseSource(json['source']),
+      manageUrl: _text(json['manageUrl']),
     );
   }
 

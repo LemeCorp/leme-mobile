@@ -44,7 +44,10 @@ class ResolveStartupRouteUseCase {
     );
     if (!confirmed) return StartupDestination.login;
 
-    if (await _checkAuth.execute()) return StartupDestination.home;
+    if (await _checkAuth.execute()) {
+      await _session.announceRestored();
+      return StartupDestination.home;
+    }
 
     return await _renewSession() ? StartupDestination.home : StartupDestination.login;
   }

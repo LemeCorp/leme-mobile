@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../di/injector.dart';
 import '../features/account_deletion/presentation/pages/delete_account_page.dart';
+import '../features/plans/domain/services/payment_provider_resolver.dart';
 import '../features/auth/presentation/pages/forgot_password_page.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/register_page.dart';
@@ -43,6 +45,14 @@ import 'app_routes.dart';
 class AppPages {
   AppPages._();
 
+  /// Telas de cartão (checkout, trocar de plano, formas de pagamento) não
+  /// existem no iOS: quem chegar nelas cai na tela de planos, que lá compra
+  /// pela Apple. Rota nova de cobrança por cartão deve passar por aqui.
+  static Widget Function(BuildContext) _cardOnly(Widget Function() page) =>
+      (_) => injector<PaymentProviderResolver>().usesApple
+          ? const PlansPage()
+          : page();
+
   static Map<String, Widget Function(BuildContext)> get routes => {
         AppRoutes.splash: (_) => const SplashPage(),
         AppRoutes.login: (_) => const LoginPage(),
@@ -84,18 +94,23 @@ class AppPages {
           return OpenFinanceAccountDetailPage(bank: bank, account: account);
         },
         AppRoutes.plans: (_) => const PlansPage(),
-        AppRoutes.checkoutHolder: (_) => const CheckoutHolderPage(),
-        AppRoutes.checkoutCard: (_) => const CheckoutCardPage(),
-        AppRoutes.checkoutReview: (_) => const CheckoutReviewPage(),
-        AppRoutes.checkoutProcessing: (_) => const CheckoutProcessingPage(),
-        AppRoutes.checkoutSuccess: (_) => const CheckoutSuccessPage(),
-        AppRoutes.checkoutRefused: (_) => const CheckoutRefusedPage(),
+        AppRoutes.checkoutHolder: _cardOnly(() => const CheckoutHolderPage()),
+        AppRoutes.checkoutCard: _cardOnly(() => const CheckoutCardPage()),
+        AppRoutes.checkoutReview: _cardOnly(() => const CheckoutReviewPage()),
+        AppRoutes.checkoutProcessing: _cardOnly(
+          () => const CheckoutProcessingPage(),
+        ),
+        AppRoutes.checkoutSuccess: _cardOnly(() => const CheckoutSuccessPage()),
+        AppRoutes.checkoutRefused: _cardOnly(() => const CheckoutRefusedPage()),
         AppRoutes.mySubscription: (_) => const MySubscriptionPage(),
-        AppRoutes.changePlan: (_) => const ChangePlanPage(),
-        AppRoutes.paymentMethods: (_) => const PaymentMethodsPage(),
-        AppRoutes.addPaymentMethod: (_) => const AddPaymentMethodPage(),
-        AppRoutes.billingHolder: (_) =>
-            const CheckoutHolderPage(standalone: true),
+        AppRoutes.changePlan: _cardOnly(() => const ChangePlanPage()),
+        AppRoutes.paymentMethods: _cardOnly(() => const PaymentMethodsPage()),
+        AppRoutes.addPaymentMethod: _cardOnly(
+          () => const AddPaymentMethodPage(),
+        ),
+        AppRoutes.billingHolder: _cardOnly(
+          () => const CheckoutHolderPage(standalone: true),
+        ),
         AppRoutes.paymentHistory: (_) => const PaymentHistoryPage(),
         AppRoutes.cancelSubscription: (_) => const CancelSubscriptionPage(),
         AppRoutes.notifications: (_) => const NotificationsPage(),

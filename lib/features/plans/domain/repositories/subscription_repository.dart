@@ -36,4 +36,12 @@ abstract class SubscriptionRepository {
     String? paymentMethodId,
   });
   Future<Either<ApiFailure, List<SubscriptionPayment>>> getPayments();
+
+  /// iOS: entrega ao backend a compra feita na App Store (JWS do StoreKit 2).
+  /// O backend valida com a Apple e devolve a assinatura já com o acesso.
+  Future<Either<ApiFailure, Subscription>> registerAppleTransaction({
+    required String productId,
+    required String transactionId,
+    required String signedTransaction,
+  });
 }
