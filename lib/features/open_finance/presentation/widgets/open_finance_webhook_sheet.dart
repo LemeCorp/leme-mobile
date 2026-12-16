@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/leme/leme.dart';
 import '../controllers/open_finance_webhook_controller.dart';
+import 'open_finance_webhook_help_sheet.dart';
 import 'open_finance_webhook_password_sheet.dart';
 
 /// Abre a sheet das credenciais do webhook. Quem chama cria o [controller] e
@@ -17,6 +18,9 @@ Future<void> showOpenFinanceWebhookSheet(
     builder: (_) => OpenFinanceWebhookSheet(controller: controller),
   );
 }
+
+/// O "?" do topo: aparece em todos os estados da sheet.
+const _helpActions = <Widget>[OpenFinanceWebhookHelpButton()];
 
 class OpenFinanceWebhookSheet extends StatefulWidget {
   final OpenFinanceWebhookController controller;
@@ -87,6 +91,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
         return switch (_controller.status) {
           _ when reveal != null => LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             footer: LemePrimaryButton(
               label: 'Concluir',
               onPressed: () => Navigator.of(context).maybePop(),
@@ -98,6 +103,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
           ),
           OpenFinanceWebhookStatus.loading => const LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 48),
               child: Center(child: LemeLoader()),
@@ -105,6 +111,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
           ),
           OpenFinanceWebhookStatus.noLogin => LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             child: LemeEmptyState(
               icon: Icons.lock_outline_rounded,
               title: 'Entre no Open Finance',
@@ -113,6 +120,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
           ),
           OpenFinanceWebhookStatus.error => LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             child: LemeErrorState(
               message: _controller.message ?? 'Tente novamente.',
               onRetry: _controller.load,
@@ -120,6 +128,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
           ),
           OpenFinanceWebhookStatus.noCredentials => LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             footer: LemePrimaryButton(
               label: 'Gerar credenciais',
               icon: Icons.vpn_key_outlined,
@@ -135,6 +144,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
           ),
           OpenFinanceWebhookStatus.ready => LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             footer: LemePrimaryButton(
               label: 'Visualizar credenciais',
               icon: Icons.visibility_outlined,
@@ -160,6 +170,7 @@ class _OpenFinanceWebhookSheetState extends State<OpenFinanceWebhookSheet> {
           ),
           OpenFinanceWebhookStatus.lostToken => LemeSheet(
             title: 'Credenciais do webhook',
+            actions: _helpActions,
             footer: LemePrimaryButton(
               label: 'Gerar novas credenciais',
               icon: Icons.autorenew_rounded,
