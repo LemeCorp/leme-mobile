@@ -7,7 +7,7 @@ on:
       - development
 
 jobs:
-  build:
+  android-build:
     runs-on: ubuntu-latest
     # a branch tem o mesmo nome do environment
     environment: ${{ github.ref_name }}
@@ -113,7 +113,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-  ios:
+  ios-build:
     needs: ios_config
     if: needs.ios_config.outputs.enabled == 'true'
     # minuto de Mac custa cerca de 10x o de Linux, por isso o timeout e o cancelamento
