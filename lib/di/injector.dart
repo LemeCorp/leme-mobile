@@ -139,6 +139,11 @@ import 'package:finance_app_mobile/features/notifications/data/repositories/noti
 import 'package:finance_app_mobile/features/notifications/domain/repositories/notification_repository.dart';
 import 'package:finance_app_mobile/features/notifications/domain/usecases/notification_usecases.dart';
 import 'package:finance_app_mobile/features/notifications/presentation/controllers/notification_controller.dart';
+import 'package:finance_app_mobile/features/support/data/datasources/support_remote_datasource.dart';
+import 'package:finance_app_mobile/features/support/data/repositories/support_repository_impl.dart';
+import 'package:finance_app_mobile/features/support/domain/repositories/support_repository.dart';
+import 'package:finance_app_mobile/features/support/domain/usecases/support_usecases.dart';
+import 'package:finance_app_mobile/features/support/presentation/controllers/support_controller.dart';
 import 'package:finance_app_mobile/features/home/domain/controllers/notification_badge_controller.dart';
 import 'package:finance_app_mobile/features/open_finance/data/datasources/open_finance_remote_datasource.dart';
 import 'package:finance_app_mobile/features/open_finance/data/repositories/open_finance_repository_impl.dart';
@@ -1245,4 +1250,50 @@ Future<void> initializeDependencies() async {
       ),
     );
   }
+
+  // Suporte ao cliente (chat): rotas /users/:userId/support do backend.
+  if (!injector.isRegistered<SupportRemoteDataSource>()) {
+    injector.registerLazySingleton<SupportRemoteDataSource>(
+      () => SupportRemoteDataSource(
+        injector<Dio>(),
+        injector<FlutterSecureStorage>(),
+      ),
+    );
+  }
+  if (!injector.isRegistered<SupportRepository>()) {
+    injector.registerLazySingleton<SupportRepository>(
+      () => SupportRepositoryImpl(injector<SupportRemoteDataSource>()),
+    );
+  }
+  if (!injector.isRegistered<GetSupportConversationUseCase>()) {
+    injector.registerLazySingleton<GetSupportConversationUseCase>(
+      () => GetSupportConversationUseCase(injector<SupportRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SendSupportMessageUseCase>()) {
+    injector.registerLazySingleton<SendSupportMessageUseCase>(
+      () => SendSupportMessageUseCase(injector<SupportRepository>()),
+    );
+  }
+  if (!injector.isRegistered<MarkSupportReadUseCase>()) {
+    injector.registerLazySingleton<MarkSupportReadUseCase>(
+      () => MarkSupportReadUseCase(injector<SupportRepository>()),
+    );
+  }
+  if (!injector.isRegistered<SupportController>()) {
+    injector.registerLazySingleton<SupportController>(
+      () => SupportController(
+        injector<GetSupportConversationUseCase>(),
+        injector<SendSupportMessageUseCase>(),
+        injector<MarkSupportReadUseCase>(),
+      ),
+    );
+  }
+  // Conversa e rascunho nunca cruzam de um usuário para outro: limpa ao sair
+  // da conta e ao começar uma sessão nova (login, biometria ou restauração).
+  SessionEvents.listen(
+    'support_chat',
+    onStarted: (_) async => injector<SupportController>().reset(),
+    onEnded: () async => injector<SupportController>().reset(),
+  );
 }
