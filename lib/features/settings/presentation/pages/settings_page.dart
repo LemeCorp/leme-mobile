@@ -239,6 +239,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: () => _open(AppRoutes.mySubscription),
                   ),
                   LemeListTile(
+                    icon: Icons.support_agent_rounded,
+                    title: 'Suporte ao cliente',
+                    subtitle: 'Fale com nosso time',
+                    onTap: () => _open(AppRoutes.support),
+                  ),
+                  LemeListTile(
                     icon: Icons.lock_outline_rounded,
                     title: 'Alterar senha',
                     onTap: () => _open(AppRoutes.changePassword),
