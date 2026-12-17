@@ -7,7 +7,7 @@ on:
       - development
 
 jobs:
-  build:
+  android-build:
     runs-on: ubuntu-latest
     # a branch tem o mesmo nome do environment
     environment: ${{ github.ref_name }}
@@ -113,7 +113,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-  ios:
+  ios-build:
     needs: ios_config
     if: needs.ios_config.outputs.enabled == 'true'
     # minuto de Mac custa cerca de 10x o de Linux, por isso o timeout e o cancelamento
@@ -169,7 +169,7 @@ jobs:
 
   notify:
     runs-on: ubuntu-latest
-    needs: [build, ios_config, ios]
+    needs: [android-build, ios_config, ios-build]
     environment: ${{ github.ref_name }}
     if: always()   # roda mesmo se o build falhar
     permissions:
@@ -184,10 +184,10 @@ jobs:
           PROJECT: ${{ github.event.repository.name }}
           SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
-          RESULT: ${{ needs.build.result }}
+          RESULT: ${{ needs.android-build.result }}
           IOS_CONFIG_RESULT: ${{ needs.ios_config.result }}
           IOS_ENABLED: ${{ needs.ios_config.outputs.enabled }}
-          IOS_RESULT: ${{ needs.ios.result }}
+          IOS_RESULT: ${{ needs.ios-build.result }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           COMMIT_AUTHOR: ${{ github.event.head_commit.author.name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
