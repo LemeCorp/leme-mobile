@@ -77,10 +77,7 @@ class StoreKitIapService implements IapService {
     if (!isSupported || ids.isEmpty) return const IapCatalog();
     final response = await InAppPurchase.instance.queryProductDetails(ids);
     if (response.error != null) {
-      throw IapException(
-        response.error!.message,
-        code: response.error!.code,
-      );
+      throw IapException(response.error!.message, code: response.error!.code);
     }
     for (final product in response.productDetails) {
       _details[product.id] = product;
@@ -151,6 +148,20 @@ class StoreKitIapService implements IapService {
   }
 
   @override
+  Future<bool> showManageSubscriptions() async {
+    if (!isSupported) return false;
+    try {
+      await InAppPurchase.instance
+          .getPlatformAddition<InAppPurchaseStoreKitPlatformAddition>()
+          .showManageSubscriptions();
+      return true;
+    } catch (error) {
+      debugPrint('[iap] folha de gerenciar assinaturas falhou: $error');
+      return false;
+    }
+  }
+
+  @override
   Future<List<IapPurchase>> unfinished() async {
     if (!isSupported) return const [];
     try {
@@ -187,8 +198,9 @@ class StoreKitIapService implements IapService {
     );
   }
 
-  String _describe(Object error) =>
-      error is IAPError ? error.message : 'Não foi possível falar com a App Store.';
+  String _describe(Object error) => error is IAPError
+      ? error.message
+      : 'Não foi possível falar com a App Store.';
 
   String? _code(Object error) => error is IAPError ? error.code : null;
 

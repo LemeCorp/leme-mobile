@@ -429,7 +429,10 @@ class ApplePurchaseController extends ChangeNotifier {
       s.hasAccess || s.isActive || s.isPending || s.isPastDue;
 
   /// Abre o gerenciador de assinaturas da Apple (cancelar, trocar, ver).
-  Future<bool> openManage([Subscription? subscription]) {
+  /// Tenta a folha nativa (mostra também as de teste/TestFlight); se não
+  /// abrir, usa o link da App Store.
+  Future<bool> openManage([Subscription? subscription]) async {
+    if (_iap.isSupported && await _iap.showManageSubscriptions()) return true;
     final url = SubscriptionCapabilities(
       subscription ?? _subscription,
       _resolver.provider,

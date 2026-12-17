@@ -108,4 +108,9 @@ abstract class IapService {
   /// Transações que a Apple ainda considera não entregues (ex.: o backend
   /// estava fora do ar na compra). Devolve no mesmo formato de [purchases].
   Future<List<IapPurchase>> unfinished();
+
+  /// Abre a folha nativa da Apple "Gerenciar assinaturas" (StoreKit). Ao
+  /// contrário do link da web, ela mostra também as assinaturas de teste
+  /// (sandbox/TestFlight). Devolve falso se não abriu, e aí vale o link.
+  Future<bool> showManageSubscriptions();
 }
