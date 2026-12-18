@@ -12,6 +12,7 @@ import '../features/budget/domain/entities/budget_overview.dart';
 import '../features/budget/presentation/pages/budget_editor_page.dart';
 import '../features/budget/presentation/pages/budget_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
+import '../features/support/presentation/pages/support_page.dart';
 import '../features/settings/presentation/pages/profile_page.dart';
 import '../features/settings/presentation/pages/change_password_page.dart';
 import '../features/patrimony/presentation/pages/patrimony_page.dart';
@@ -114,6 +115,7 @@ class AppPages {
         AppRoutes.paymentHistory: (_) => const PaymentHistoryPage(),
         AppRoutes.cancelSubscription: (_) => const CancelSubscriptionPage(),
         AppRoutes.notifications: (_) => const NotificationsPage(),
+        AppRoutes.support: (_) => const SupportPage(),
         AppRoutes.updateAvailable: (_) => const UpdateAvailablePage(),
       };
 }
