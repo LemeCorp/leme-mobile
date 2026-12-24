@@ -435,6 +435,10 @@ void main() {
       expect(canPress(tester, 'Assinar Pro'), isFalse);
       expect(linkEnabled(tester, 'Restaurar compras'), isFalse);
       expect(iap.bought.single.productId, plusProductId);
+
+      // Folha ainda aberta: encerra a compra para o vigia não deixar timer.
+      apple.reset();
+      await tester.pump();
     });
 
     testWidgets('confirmando com a Apple, depois sucesso', (tester) async {

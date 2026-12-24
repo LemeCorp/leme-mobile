@@ -564,5 +564,24 @@ void main() {
       );
       expect(launched.toString(), contains('apps.apple.com'));
     });
+
+    test('usa a folha nativa da Apple quando ela abre', () async {
+      iap.manageSheetOpens = true;
+      final opened = await controller.openManage(
+        buildSubscription(source: SubscriptionSource.apple),
+      );
+      expect(opened, isTrue);
+      expect(iap.manageSheetCalls, 1);
+      expect(launched, isNull);
+    });
+
+    test('se a folha nativa não abre, cai no link da App Store', () async {
+      iap.manageSheetOpens = false;
+      await controller.openManage(
+        buildSubscription(source: SubscriptionSource.apple),
+      );
+      expect(iap.manageSheetCalls, 1);
+      expect(launched.toString(), contains('apps.apple.com'));
+    });
   });
 }

@@ -147,6 +147,29 @@ class ApplePurchaseController extends ChangeNotifier {
   String? _sessionUserId;
   int _generation = 0;
 
+  // Guarda contra o "carregando para sempre": se a compra fica numa etapa
+  // ocupada por tempo demais, a tela volta ao normal com um aviso.
+  Timer? _watchdog;
+  Timer? _poller;
+  ApplePurchaseStatus? _watched;
+  bool _disposed = false;
+
+  /// Folha da Apple aberta: dá tempo de a pessoa autenticar.
+  static const _purchasingLimit = Duration(minutes: 4);
+
+  /// Backend validando: cobre os 75 s de espera da API mais finalizar e
+  /// atualizar as telas.
+  static const _verifyingLimit = Duration(seconds: 100);
+  static const _restoringLimit = Duration(seconds: 90);
+
+  /// Enquanto a folha está aberta, olha se a Apple já guardou a compra: o
+  /// StoreKit às vezes conclui a compra sem avisar o app.
+  static const _pollEvery = Duration(seconds: 3);
+
+  /// Cada passo de fechamento (finalizar na Apple, ler a assinatura, atualizar
+  /// telas) tem teto próprio: nenhum deles pode segurar o sucesso.
+  static const _stepLimit = Duration(seconds: 12);
+
   // ---------------------------------------------------------------- estado
 
   /// Este aparelho vende pela Apple (iOS). Fora disso nada aqui se aplica.
@@ -205,6 +228,60 @@ class ApplePurchaseController extends ChangeNotifier {
       !plan.isFree &&
       _catalogStatus == AppleCatalogStatus.ready &&
       productFor(plan) == null;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    _syncWatchdog();
+    super.notifyListeners();
+  }
+
+  void _syncWatchdog() {
+    if (!isBusy) {
+      _watchdog?.cancel();
+      _poller?.cancel();
+      _watchdog = _poller = null;
+      _watched = null;
+      return;
+    }
+    if (_watched == _status) return;
+    _watched = _status;
+    _watchdog?.cancel();
+    _poller?.cancel();
+    _poller = null;
+    _watchdog = Timer(switch (_status) {
+      ApplePurchaseStatus.purchasing => _purchasingLimit,
+      ApplePurchaseStatus.restoring => _restoringLimit,
+      _ => _verifyingLimit,
+    }, _onStuck);
+    if (_status == ApplePurchaseStatus.purchasing) {
+      _poller = Timer.periodic(_pollEvery, (_) => unawaited(resync()));
+    }
+  }
+
+  void _onStuck() {
+    if (_disposed || !isBusy || _status != _watched) return;
+    _log('travado em $_status: voltando a tela ao normal');
+    switch (_status) {
+      case ApplePurchaseStatus.verifying:
+        _undelivered = true;
+        _fail(
+          'Não conseguimos confirmar sua compra agora. Ela está guardada na '
+          'Apple e confirmamos de novo quando você abrir o app.',
+        );
+      case ApplePurchaseStatus.restoring:
+        _fail('Não foi possível restaurar as compras. Tente de novo.');
+      default:
+        _fail(
+          'Não recebemos a confirmação da Apple. Se a compra foi feita, ela '
+          'fica guardada e confirmamos quando você abrir o app. Se não, '
+          'tente de novo.',
+        );
+    }
+  }
+
+  /// Registro curto no console (sem JWS nem dados pessoais).
+  void _log(String message) => debugPrint('[iap] $message');
 
   // ---------------------------------------------------------------- partida
 
@@ -352,7 +429,10 @@ class ApplePurchaseController extends ChangeNotifier {
       s.hasAccess || s.isActive || s.isPending || s.isPastDue;
 
   /// Abre o gerenciador de assinaturas da Apple (cancelar, trocar, ver).
-  Future<bool> openManage([Subscription? subscription]) {
+  /// Tenta a folha nativa (mostra também as de teste/TestFlight); se não
+  /// abrir, usa o link da App Store.
+  Future<bool> openManage([Subscription? subscription]) async {
+    if (_iap.isSupported && await _iap.showManageSubscriptions()) return true;
     final url = SubscriptionCapabilities(
       subscription ?? _subscription,
       _resolver.provider,
@@ -421,7 +501,8 @@ class ApplePurchaseController extends ChangeNotifier {
       await Future.wait(_inFlight.values.toList());
       if (count == 0) {
         _status = ApplePurchaseStatus.nothingToRestore;
-        _message = 'Não encontramos assinaturas para restaurar nesta conta '
+        _message =
+            'Não encontramos assinaturas para restaurar nesta conta '
             'Apple.';
       } else if (_restoreFailures > 0) {
         _status = ApplePurchaseStatus.error;
@@ -441,6 +522,10 @@ class ApplePurchaseController extends ChangeNotifier {
   // ----------------------------------------------------------------- eventos
 
   void _onEvent(IapPurchase purchase) {
+    _log(
+      'evento ${purchase.status.name} produto=${purchase.productId} '
+      'transacao=${purchase.transactionId}',
+    );
     switch (purchase.status) {
       case IapPurchaseStatus.pending:
         _status = ApplePurchaseStatus.pending;
@@ -460,7 +545,8 @@ class ApplePurchaseController extends ChangeNotifier {
         if (_status == ApplePurchaseStatus.purchasing ||
             _status == ApplePurchaseStatus.pending) {
           _fail(
-            purchase.errorMessage ?? 'A compra não foi concluída. Tente de novo.',
+            purchase.errorMessage ??
+                'A compra não foi concluída. Tente de novo.',
           );
         }
       case IapPurchaseStatus.purchased || IapPurchaseStatus.restored:
@@ -487,6 +573,12 @@ class ApplePurchaseController extends ChangeNotifier {
     await _loadRejected();
     if (_rejected.contains(purchase.transactionId)) {
       // Já recusada de vez antes: não reenvia (só lembra que há pendência).
+      if (_stranded(
+        purchase,
+        'Não conseguimos ativar sua compra. $_supportHint',
+      )) {
+        return false;
+      }
       if (!_blocked) {
         _blocked = true;
         notifyListeners();
@@ -499,10 +591,20 @@ class ApplePurchaseController extends ChangeNotifier {
   Future<bool> _process(IapPurchase purchase, int generation) async {
     final userId = await _userId();
     // Sem login não dá para validar: fica guardada na Apple até logar.
-    if (userId == null) return false;
+    if (userId == null) {
+      _stranded(purchase, 'Entre na sua conta para concluir a compra.');
+      return false;
+    }
     // Compra feita por outra conta neste aparelho: não é desta sessão. Fica
     // guardada na Apple (sem finalizar, sem recusar) até o dono entrar.
-    if (_belongsToOtherUser(purchase, userId)) return false;
+    if (_belongsToOtherUser(purchase, userId)) {
+      _stranded(
+        purchase,
+        'Essa compra da Apple está ligada a outra conta do Leme. '
+        '$_supportHint',
+      );
+      return false;
+    }
 
     final restoring = purchase.status == IapPurchaseStatus.restored;
     final visible =
@@ -533,6 +635,22 @@ class ApplePurchaseController extends ChangeNotifier {
     );
   }
 
+  /// A compra que a pessoa está fazendo agora não pôde seguir (sem login, de
+  /// outra conta, recusada antes). Sem isto o botão ficava girando para sempre.
+  /// Não mexe em compras antigas que só chegaram pela reentrega.
+  bool _stranded(IapPurchase purchase, String message) {
+    final onScreen =
+        (_status == ApplePurchaseStatus.purchasing ||
+            _status == ApplePurchaseStatus.pending ||
+            _status == ApplePurchaseStatus.verifying) &&
+        purchase.status != IapPurchaseStatus.restored &&
+        purchase.productId == _activeProductId;
+    if (!onScreen) return false;
+    _log('compra ${purchase.transactionId} parada: $message');
+    _fail(message);
+    return true;
+  }
+
   /// O JWS da Apple traz o `appAccountToken` (o id do usuário que comprou,
   /// gravado na compra). Só olhamos o conteúdo para saber de quem é; quem
   /// valida a assinatura é o backend. Sem token legível, segue o fluxo normal.
@@ -545,7 +663,9 @@ class ApplePurchaseController extends ChangeNotifier {
     final parts = jws?.split('.');
     if (parts == null || parts.length < 2) return null;
     try {
-      final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      final payload = utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      );
       final data = jsonDecode(payload);
       final token = data is Map ? data['appAccountToken'] : null;
       return token is String && token.isNotEmpty ? token : null;
@@ -587,11 +707,7 @@ class ApplePurchaseController extends ChangeNotifier {
       await _finish(purchase);
       _subscription = await _freshSubscription() ?? _subscription;
       await _refreshApp();
-      _signal(
-        purchase,
-        visible,
-        'Essa assinatura já não está ativa na Apple.',
-      );
+      _signal(purchase, visible, 'Essa assinatura já não está ativa na Apple.');
       return false;
     }
 
@@ -673,20 +789,25 @@ class ApplePurchaseController extends ChangeNotifier {
 
   Future<void> _finish(IapPurchase purchase) async {
     try {
-      await _iap.complete(purchase);
+      await _iap.complete(purchase).timeout(_stepLimit);
     } catch (_) {
       // Já entregue ao backend; se a Apple não finalizar, o reenvio é idempotente.
     }
   }
 
   Future<Subscription?> _freshSubscription() async {
-    final Either<ApiFailure, Subscription?> result = await _getSubscription();
-    return result.fold((_) => null, (subscription) => subscription);
+    Either<ApiFailure, Subscription?>? result;
+    try {
+      result = await _getSubscription().timeout(_stepLimit);
+    } catch (_) {
+      result = null;
+    }
+    return result?.fold((_) => null, (subscription) => subscription);
   }
 
   Future<void> _refreshApp() async {
     try {
-      await _onSubscriptionChanged?.call();
+      await _onSubscriptionChanged?.call().timeout(_stepLimit);
     } catch (_) {
       // Atualização das telas é best effort; o acesso já está no backend.
     }
@@ -701,6 +822,9 @@ class ApplePurchaseController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _watchdog?.cancel();
+    _poller?.cancel();
     _events?.cancel();
     super.dispose();
   }

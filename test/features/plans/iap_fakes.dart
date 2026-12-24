@@ -138,4 +138,14 @@ class FakeIapService implements IapService {
 
   @override
   Future<List<IapPurchase>> unfinished() async => unfinishedList;
+
+  /// Resposta da folha nativa "Gerenciar assinaturas" (falso = usa o link).
+  bool manageSheetOpens = false;
+  int manageSheetCalls = 0;
+
+  @override
+  Future<bool> showManageSubscriptions() async {
+    manageSheetCalls++;
+    return manageSheetOpens;
+  }
 }

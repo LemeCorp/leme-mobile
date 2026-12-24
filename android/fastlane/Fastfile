@@ -5,8 +5,21 @@ platform :android do
   lane :deploy do
     build_number = ENV["GITHUB_RUN_NUMBER"] || "1"
 
+    # O Gradle baixa o NDK (~600 MB) a cada execução, e o download às vezes cai no
+    # runner ("Premature EOF" do sdkmanager). Tenta de novo em vez de perder o deploy.
+    max_attempts = 3
+    attempt = 0
     Dir.chdir("..") do
-      sh("flutter", "build", "appbundle", "--release", "--build-number=#{build_number}")
+      begin
+        attempt += 1
+        sh("flutter", "build", "appbundle", "--release", "--build-number=#{build_number}")
+      rescue FastlaneCore::Interface::FastlaneShellError
+        raise if attempt >= max_attempts
+
+        UI.important("flutter build falhou (tentativa #{attempt}/#{max_attempts}), tentando de novo em 15s")
+        sleep 15
+        retry
+      end
     end
 
     upload_to_play_store(

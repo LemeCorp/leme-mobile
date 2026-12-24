@@ -9,6 +9,8 @@ import 'package:finance_app_mobile/features/plans/domain/services/iap_service.da
 import 'package:finance_app_mobile/features/plans/domain/services/payment_provider_resolver.dart';
 import 'package:finance_app_mobile/features/plans/domain/usecases/subscription_usecases.dart';
 import 'package:finance_app_mobile/features/plans/presentation/controllers/apple_purchase_controller.dart';
+// ignore: depend_on_referenced_packages
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -83,6 +85,130 @@ void main() {
   tearDown(() {
     controller.dispose();
     SessionEvents.clearListeners();
+  });
+
+  group('nunca fica girando para sempre', () {
+    test(
+      'compra da Apple ligada a outra conta do Leme avisa na hora',
+      () async {
+        iap.onBuy = (product) => [_pending('7101', owner: _userB)];
+        await controller.loadProducts([plusPlanApple]);
+
+        await controller.buy(plusPlanApple);
+        await pumpEventQueue();
+
+        expect(controller.status, ApplePurchaseStatus.error);
+        expect(controller.isBusy, isFalse);
+        expect(controller.message, contains('outra conta'));
+        expect(repository.appleCalls, isEmpty);
+        expect(iap.completed, isEmpty);
+      },
+    );
+
+    test('transação já recusada antes avisa em vez de girar', () async {
+      await rejectedStore.add('7102');
+      iap.onBuy = (product) => [_pending('7102', owner: _userA)];
+      await controller.loadProducts([plusPlanApple]);
+
+      await controller.buy(plusPlanApple);
+      await pumpEventQueue();
+
+      expect(controller.status, ApplePurchaseStatus.error);
+      expect(controller.message, contains('suporte'));
+      expect(repository.appleCalls, isEmpty);
+    });
+
+    test(
+      'compra antiga de outro usuário não derruba a compra em andamento',
+      () async {
+        iap.onBuy = (product) => const [];
+        iap.unfinishedList = [
+          IapPurchase(
+            status: IapPurchaseStatus.purchased,
+            productId: proProductId,
+            transactionId: '7103',
+            signedTransaction: _jws(_userB),
+          ),
+        ];
+        await controller.loadProducts([plusPlanApple, proPlanApple]);
+
+        await controller.buy(plusPlanApple);
+        await controller.resync();
+        await pumpEventQueue();
+
+        // Produto diferente do que está na folha: ignorada, a folha segue aberta.
+        expect(controller.status, ApplePurchaseStatus.purchasing);
+      },
+    );
+
+    test('Apple conclui sem avisar: o app acha a compra guardada', () {
+      fakeAsync((async) {
+        iap.onBuy = (product) => const []; // nenhum evento chega
+        controller.loadProducts([plusPlanApple]);
+        async.flushMicrotasks();
+        repository.appleResult = Right(buildSubscription(plan: plusPlanApple));
+        repository.subscriptionResult = Right(
+          buildSubscription(plan: plusPlanApple),
+        );
+
+        controller.buy(plusPlanApple);
+        async.flushMicrotasks();
+        expect(controller.status, ApplePurchaseStatus.purchasing);
+
+        iap.unfinishedList = [_pending('7104', owner: _userA)];
+        async.elapse(const Duration(seconds: 4));
+        async.flushMicrotasks();
+
+        expect(repository.appleCalls, hasLength(1));
+        expect(controller.status, ApplePurchaseStatus.success);
+        expect(controller.isBusy, isFalse);
+      });
+    });
+
+    test('backend que não responde: vira aviso, nunca giro eterno', () {
+      fakeAsync((async) {
+        final slow = _SlowRepository();
+        iap = FakeIapService()..onBuy = (product) => [_pending('7105')];
+        repository = slow;
+        controller.dispose();
+        controller = build();
+        controller.start();
+        async.flushMicrotasks();
+        controller.loadProducts([plusPlanApple]);
+        async.flushMicrotasks();
+
+        controller.buy(plusPlanApple);
+        async.flushMicrotasks();
+        expect(controller.status, ApplePurchaseStatus.verifying);
+
+        async.elapse(const Duration(seconds: 101));
+        async.flushMicrotasks();
+
+        expect(controller.status, ApplePurchaseStatus.error);
+        expect(controller.isBusy, isFalse);
+        expect(controller.hasUndeliveredPurchase, isTrue);
+        expect(controller.message, contains('guardada na Apple'));
+        expect(iap.completed, isEmpty, reason: 'sem confirmação não finaliza');
+      });
+    });
+
+    test('folha da Apple que nunca responde também sai do giro', () {
+      fakeAsync((async) {
+        iap.onBuy = (product) => const [];
+        controller.loadProducts([plusPlanApple]);
+        async.flushMicrotasks();
+
+        controller.buy(plusPlanApple);
+        async.flushMicrotasks();
+        expect(controller.isBusy, isTrue);
+
+        async.elapse(const Duration(minutes: 4, seconds: 1));
+        async.flushMicrotasks();
+
+        expect(controller.status, ApplePurchaseStatus.error);
+        expect(controller.isBusy, isFalse);
+      });
+    });
   });
 
   group('compra recusada de vez depois de cobrada', () {
@@ -254,21 +380,24 @@ void main() {
       expect(iap.completed.single.transactionId, '9002');
     });
 
-    test('troca direta de usuário (sem passar pelo logout) também limpa', () async {
-      iap.unfinishedList = [_pending('9003', owner: _userA)];
-      repository.appleResult = Left(_failure(409, 'APPLE_PRODUCT_UNKNOWN'));
-      await controller.onSessionStarted(_userA);
-      await pumpEventQueue();
-      expect(controller.hasBlockedPurchase, isTrue);
+    test(
+      'troca direta de usuário (sem passar pelo logout) também limpa',
+      () async {
+        iap.unfinishedList = [_pending('9003', owner: _userA)];
+        repository.appleResult = Left(_failure(409, 'APPLE_PRODUCT_UNKNOWN'));
+        await controller.onSessionStarted(_userA);
+        await pumpEventQueue();
+        expect(controller.hasBlockedPurchase, isTrue);
 
-      userId = _userB;
-      await controller.onSessionStarted(_userB);
-      await pumpEventQueue();
+        userId = _userB;
+        await controller.onSessionStarted(_userB);
+        await pumpEventQueue();
 
-      expect(controller.hasBlockedPurchase, isFalse);
-      expect(controller.failureCode, isNull);
-      expect(repository.appleCalls, hasLength(1));
-    });
+        expect(controller.hasBlockedPurchase, isFalse);
+        expect(controller.failureCode, isNull);
+        expect(repository.appleCalls, hasLength(1));
+      },
+    );
 
     test('compra sem dono legível segue o fluxo normal', () async {
       iap.unfinishedList = [_pending('9004')];
